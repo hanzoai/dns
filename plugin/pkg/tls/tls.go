@@ -12,16 +12,10 @@ import (
 )
 
 func setTLSDefaults(ctls *tls.Config) {
-	ctls.MinVersion = tls.VersionTLS12
+	ctls.MinVersion = tls.VersionTLS13
 	ctls.MaxVersion = tls.VersionTLS13
-	ctls.CipherSuites = []uint16{
-		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-		tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,
-		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
-	}
+	ctls.CurvePreferences = []tls.CurveID{tls.MLKEM1024, tls.X25519MLKEM768}
+	ctls.CipherSuites = nil
 }
 
 // NewTLSConfigFromArgs returns a TLS config based upon the passed
