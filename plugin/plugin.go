@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 	"github.com/miekg/dns"
 	ot "github.com/opentracing/opentracing-go"
 )

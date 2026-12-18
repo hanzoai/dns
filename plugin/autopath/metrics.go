@@ -3,7 +3,7 @@ package autopath
 import (
 	"github.com/coredns/coredns/plugin"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 )
 
 var (

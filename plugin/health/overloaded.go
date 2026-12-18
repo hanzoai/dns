@@ -8,7 +8,7 @@ import (
 
 	"github.com/coredns/coredns/plugin"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 )
 
 // overloaded queries the health end point and updates a metrics showing how long it took.

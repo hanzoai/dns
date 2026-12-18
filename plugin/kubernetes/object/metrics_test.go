@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 	api "k8s.io/api/core/v1"
 )
 

@@ -3,7 +3,7 @@ package metrics
 import (
 	"sync"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 )
 
 type reg struct {

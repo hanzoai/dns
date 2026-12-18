@@ -9,7 +9,7 @@ import (
 
 	"github.com/coredns/coredns/plugin"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 	"k8s.io/client-go/tools/metrics"
 )
 

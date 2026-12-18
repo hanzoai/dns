@@ -3,7 +3,7 @@ package vars
 import (
 	"github.com/coredns/coredns/plugin"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 )
 
 // Request* and Response* are the prometheus counters and gauges we are using for exporting metrics.

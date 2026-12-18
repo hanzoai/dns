@@ -15,7 +15,7 @@ import (
 	"github.com/coredns/coredns/plugin/pkg/log"
 	"github.com/coredns/coredns/plugin/pkg/reuseport"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 	"github.com/prometheus/exporter-toolkit/web"
 )
 

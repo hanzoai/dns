@@ -12,7 +12,7 @@ import (
 	"github.com/coredns/caddy"
 	"github.com/coredns/caddy/caddyfile"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 )
 
 const (

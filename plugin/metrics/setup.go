@@ -12,7 +12,7 @@ import (
 	"github.com/coredns/coredns/plugin/metrics/vars"
 	"github.com/coredns/coredns/plugin/pkg/uniq"
 
-	metric "github.com/luxfi/metric"
+	metric "lux.network/metric"
 )
 
 var (
