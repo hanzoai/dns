@@ -1,3 +1,19 @@
+# The resolver image: one index over both architectures, built by the build door on a node of
+# each. The caller's default `mode: delegate` posts it there, so no runner builds or emulates
+# an architecture. A `v*` tag publishes it under that version; a main push, as `sha-<sha7>`.
+# The binary carries no file capability: the pod binds :53 through a sysctl as uid 65532.
+#
+# The version is read from the source, so one edit moves it. A main build with no declared
+# version takes the next patch over ghcr.io/hanzoai/dns's highest tag, which belongs to the
+# 0.x zone API, and would publish the resolver under 0.11.3.
+version: "coremain/version.go:grep -oE '[0-9]+[.][0-9]+[.][0-9]+' coremain/version.go"
+images:
+  - name: dns
+    context: .
+    dockerfile: Dockerfile
+    repo: ghcr.io/hanzoai/dns
+    platforms: [linux/amd64, linux/arm64]
+
 # The gate. The Dockerfile compiles the binary itself, so an image is built from the commit
 # alone. `make` cannot run this gate: the Makefile pins GOTOOLCHAIN from .go-version while
 # go.mod requires a newer Go.
