@@ -1,4 +1,3 @@
-ARG DEBIAN_IMAGE=debian:stable-slim
 ARG GO_IMAGE=ghcr.io/hanzoai/mirror/golang:1.27.1-alpine@sha256:cf6fca6641884b8433441b2b0652976f975e1d0fdd26d177eaaf8596087f3125
 
 # The binary is compiled here, for the platform being built: the image is a pure function of
@@ -16,25 +15,12 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -tags "grpcnotrace metrics" -trimpath -ldflags="-s -w" -o /coredns .
 
-FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS build
-ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get -qq update \
-    && apt-get -qq --no-install-recommends install libcap2-bin ca-certificates tzdata \
-    && rm -rf /var/lib/apt/lists/*
-# Create nonroot user/group records (uid/gid 65532) for the scratch runtime.
-RUN groupadd -g 65532 -r nonroot && useradd -u 65532 -r -g nonroot nonroot
+# The binary and what a static Go program reads: CA bundle, zoneinfo, and the 65532 account.
+# The binary carries no file capability. The pod binds :53 as 65532 through the
+# net.ipv4.ip_unprivileged_port_start sysctl, and a binary with a file capability does not
+# start once the pod drops every capability. There is no shell and no package manager.
+FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=compile /coredns /coredns
-RUN setcap cap_net_bind_service=+ep /coredns
-
-# Scratch runtime — coredns is a static Go binary; bind capability on
-# port 53 is set on the binary itself via setcap in the build stage and
-# preserved by COPY (the file capability xattr survives the layer copy).
-FROM scratch
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
-COPY --from=build /etc/passwd /etc/passwd
-COPY --from=build /etc/group /etc/group
-COPY --from=build /coredns /coredns
 USER 65532:65532
 WORKDIR /
 EXPOSE 53 53/udp
