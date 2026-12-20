@@ -4,13 +4,18 @@ ARG GO_IMAGE=ghcr.io/hanzoai/mirror/golang:1.27.1-alpine@sha256:cf6fca6641884b84
 # the commit, and a build needs no prepared input beside the source.
 FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS compile
 ARG TARGETOS TARGETARCH
-# git: luxfi/crypto is not on the public module proxy, so Go resolves it from its repository,
-# which github.com refuses without a credential and the forge serves openly; go.sum pins the hash.
-RUN apk add --no-cache git \
-    && git config --global url."https://git.hanzo.ai/luxfi/".insteadOf "https://github.com/luxfi/"
+# git: luxfi/crypto is not on the public module proxy, so Go resolves it from its repository.
+# github.com refuses that without a credential; the forge mirrors luxfi and the build door hands
+# every build GIT_AUTH_TOKEN for it. The module path stays github.com/luxfi/*, a name and not an
+# address, and go.sum pins the hash, so a forge serving other bytes fails the build.
+RUN apk add --no-cache git
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=secret,id=GIT_AUTH_TOKEN \
+    if [ -s /run/secrets/GIT_AUTH_TOKEN ]; then \
+      git config --global url."https://x:$(cat /run/secrets/GIT_AUTH_TOKEN)@git.hanzo.ai/luxfi/".insteadOf "https://github.com/luxfi/"; \
+    fi && \
+    go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -tags "grpcnotrace metrics" -trimpath -ldflags="-s -w" -o /coredns .
