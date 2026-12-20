@@ -15,8 +15,8 @@ import (
 	"github.com/coredns/coredns/plugin/pkg/log"
 	"github.com/coredns/coredns/plugin/pkg/reuseport"
 
-	metric "lux.network/metric"
 	"github.com/prometheus/exporter-toolkit/web"
+	metric "lux.network/metric"
 )
 
 // Metrics holds the prometheus configuration. The metrics' path is fixed to be /metrics .

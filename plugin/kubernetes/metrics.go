@@ -9,8 +9,8 @@ import (
 
 	"github.com/coredns/coredns/plugin"
 
-	metric "lux.network/metric"
 	"k8s.io/client-go/tools/metrics"
+	metric "lux.network/metric"
 )
 
 var (

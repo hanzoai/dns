@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	metric "lux.network/metric"
 	api "k8s.io/api/core/v1"
+	metric "lux.network/metric"
 )
 
 // histSampleCount gathers reg and returns the observation count of the named

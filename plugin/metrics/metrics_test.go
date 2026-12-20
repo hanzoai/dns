@@ -21,8 +21,8 @@ import (
 	"github.com/coredns/coredns/plugin/pkg/dnstest"
 	"github.com/coredns/coredns/plugin/test"
 
-	metric "lux.network/metric"
 	"github.com/miekg/dns"
+	metric "lux.network/metric"
 )
 
 const (
