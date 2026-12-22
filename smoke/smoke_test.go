@@ -2,7 +2,7 @@
 // verifies branding, plugins, Dnsfile/Corefile compatibility, standard UDP/TCP
 // resolution, and native Pure-PQ ZAP (ML-KEM-1024 + ML-DSA-65) forwarding.
 //
-// The pod that runs the image (hanzo-inc/universe infra/lan/bare-metal-k3s/04-hanzo-dns.yaml)
+// The pod that runs the image (cluster deployment manifest)
 // is non-root, read-only and capability-free, and its Corefile names plugins a build can
 // leave out. The server blocks below exercise that configuration on loopback ports an
 // unprivileged user may bind (with the kubernetes block asserted compiled in).

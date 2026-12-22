@@ -38,7 +38,7 @@ dns/
 ## Image
 - `Dockerfile` compiles a static binary (`CGO_ENABLED=0`, tags `grpcnotrace metrics`) as `/dns` (`ENTRYPOINT ["/dns"]`) and copies it onto `gcr.io/distroless/static-debian12:nonroot`: uid 65532, no shell, no package manager.
 - Exposes `53/tcp`, `53/udp`, and `9654/tcp` (Pure-PQ ZAP).
-- The binary carries no file capability. The cluster resolver pod (`hanzo-inc/universe` `infra/lan/bare-metal-k3s/04-hanzo-dns.yaml`) drops every capability and binds `:53` through the `net.ipv4.ip_unprivileged_port_start` sysctl; a file-capability binary does not start there.
+- The binary carries no file capability. The cluster resolver pod (`cluster deployment manifest`) drops every capability and binds `:53` through the `net.ipv4.ip_unprivileged_port_start` sysctl; a file-capability binary does not start there.
 - `hanzo.yml` `images:` builds `ghcr.io/hanzoai/dns` (mirrored to `oci.hanzo.ai/hanzoai/dns`) for `linux/amd64` and `linux/arm64`.
 - The version is `CoreVersion` in `coremain/version.go`; `hanzo.yml` `version:` reads it, so one edit moves both.
 
