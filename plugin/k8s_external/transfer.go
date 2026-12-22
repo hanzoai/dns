@@ -4,11 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/etcd/msg"
-	"github.com/coredns/coredns/plugin/kubernetes"
-	"github.com/coredns/coredns/plugin/transfer"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/etcd/msg"
+	"github.com/hanzoai/dns/plugin/kubernetes"
+	"github.com/hanzoai/dns/plugin/transfer"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

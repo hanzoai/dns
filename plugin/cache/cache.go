@@ -7,11 +7,11 @@ import (
 	"net"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/cache"
-	"github.com/coredns/coredns/plugin/pkg/dnsutil"
-	"github.com/coredns/coredns/plugin/pkg/response"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/cache"
+	"github.com/hanzoai/dns/plugin/pkg/dnsutil"
+	"github.com/hanzoai/dns/plugin/pkg/response"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 
 	"github.com/miekg/dns"
 )

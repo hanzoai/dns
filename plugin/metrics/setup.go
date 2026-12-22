@@ -6,11 +6,11 @@ import (
 	"sync"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/coremain"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/metrics/vars"
-	"github.com/coredns/coredns/plugin/pkg/uniq"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/coremain"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/metrics/vars"
+	"github.com/hanzoai/dns/plugin/pkg/uniq"
 
 	metric "lux.network/metric"
 )

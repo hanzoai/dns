@@ -3,7 +3,7 @@ package auto
 import (
 	"testing"
 
-	"github.com/coredns/coredns/plugin/file"
+	"github.com/hanzoai/dns/plugin/file"
 )
 
 func TestZonesNames(t *testing.T) {

@@ -5,9 +5,9 @@ import (
 	"net"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/dnstap/msg"
-	"github.com/coredns/coredns/plugin/metadata"
-	test "github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/dnstap/msg"
+	"github.com/hanzoai/dns/plugin/metadata"
+	test "github.com/hanzoai/dns/plugin/test"
 
 	tap "github.com/dnstap/golang-dnstap"
 	"github.com/miekg/dns"

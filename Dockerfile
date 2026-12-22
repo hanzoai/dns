@@ -18,15 +18,15 @@ RUN --mount=type=secret,id=GIT_AUTH_TOKEN \
     go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -tags "grpcnotrace metrics" -trimpath -ldflags="-s -w" -o /coredns .
+    go build -tags "grpcnotrace metrics" -trimpath -ldflags="-s -w" -o /dns .
 
 # The binary and what a static Go program reads: CA bundle, zoneinfo, and the 65532 account.
 # The binary carries no file capability. The pod binds :53 as 65532 through the
 # net.ipv4.ip_unprivileged_port_start sysctl, and a binary with a file capability does not
 # start once the pod drops every capability. There is no shell and no package manager.
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=compile /coredns /coredns
+COPY --from=compile /dns /dns
 USER 65532:65532
 WORKDIR /
-EXPOSE 53 53/udp
-ENTRYPOINT ["/coredns"]
+EXPOSE 53 53/udp 9654
+ENTRYPOINT ["/dns"]

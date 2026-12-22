@@ -3,8 +3,8 @@ package dnssec
 import (
 	"strings"
 
-	"github.com/coredns/coredns/plugin/pkg/response"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/pkg/response"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

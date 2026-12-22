@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 
 	"github.com/miekg/dns"
 )
@@ -68,6 +68,8 @@ func HostPortOrFile(s ...string) ([]string, error) {
 				ss = transport.GRPC + "://" + net.JoinHostPort(host, transport.GRPCPort)
 			case transport.HTTPS:
 				ss = transport.HTTPS + "://" + net.JoinHostPort(host, transport.HTTPSPort)
+			case transport.ZAP:
+				ss = transport.ZAP + "://" + net.JoinHostPort(host, transport.ZAPPort)
 			}
 			servers = append(servers, ss)
 			continue

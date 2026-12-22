@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coredns/coredns/plugin/metrics"
-	"github.com/coredns/coredns/plugin/metrics/vars"
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/metrics"
+	"github.com/hanzoai/dns/plugin/metrics/vars"
+	"github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 )

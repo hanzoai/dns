@@ -3,10 +3,10 @@ package metrics
 import (
 	"context"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/metrics/vars"
-	"github.com/coredns/coredns/plugin/pkg/rcode"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/metrics/vars"
+	"github.com/hanzoai/dns/plugin/pkg/rcode"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )
@@ -32,7 +32,7 @@ func (m *Metrics) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg
 	if !plugin.ClientWrite(status) {
 		// when no response was written, fallback to status returned from next plugin as this status
 		// is actually used as rcode of DNS response
-		// see https://github.com/coredns/coredns/blob/master/core/dnsserver/server.go#L318
+		// see https://github.com/hanzoai/dns/blob/master/core/dnsserver/server.go#L318
 		rc = status
 	}
 	// Pass the original request size to vars.Report

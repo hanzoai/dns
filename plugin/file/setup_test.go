@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/plugin/pkg/fall"
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/pkg/fall"
+	"github.com/hanzoai/dns/plugin/test"
 )
 
 func TestFileParse(t *testing.T) {

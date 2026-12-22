@@ -40,7 +40,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/request"
 )
 
 // Provider interface needs to be implemented by each plugin willing to provide

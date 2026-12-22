@@ -3,8 +3,8 @@ package etcd
 import (
 	"context"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

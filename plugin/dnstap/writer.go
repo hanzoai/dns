@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/coredns/coredns/plugin/dnstap/msg"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/dnstap/msg"
+	"github.com/hanzoai/dns/request"
 
 	tap "github.com/dnstap/golang-dnstap"
 	"github.com/miekg/dns"

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/plugin/pkg/reuseport"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/plugin/pkg/reuseport"
 
 	"github.com/prometheus/exporter-toolkit/web"
 	metric "lux.network/metric"

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/file/tree"
+	"github.com/hanzoai/dns/plugin/file/tree"
 
 	"github.com/miekg/dns"
 )

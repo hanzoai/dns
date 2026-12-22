@@ -9,11 +9,11 @@ import (
 	"io"
 	"net"
 
-	"github.com/coredns/coredns/plugin/metrics/vars"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
-	cproxyproto "github.com/coredns/coredns/plugin/pkg/proxyproto"
-	"github.com/coredns/coredns/plugin/pkg/reuseport"
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/metrics/vars"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
+	cproxyproto "github.com/hanzoai/dns/plugin/pkg/proxyproto"
+	"github.com/hanzoai/dns/plugin/pkg/reuseport"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 
 	"github.com/miekg/dns"
 	"github.com/quic-go/quic-go"

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/kubernetes/object"
-	"github.com/coredns/coredns/plugin/pkg/dnstest"
-	"github.com/coredns/coredns/plugin/test"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/kubernetes/object"
+	"github.com/hanzoai/dns/plugin/pkg/dnstest"
+	"github.com/hanzoai/dns/plugin/test"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 	api "k8s.io/api/core/v1"

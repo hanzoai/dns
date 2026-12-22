@@ -3,7 +3,7 @@ package etcd
 import (
 	"time"
 
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/request"
 )
 
 // Serial returns the serial number to use.

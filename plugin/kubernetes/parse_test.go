@@ -3,7 +3,7 @@ package kubernetes
 import (
 	"testing"
 
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

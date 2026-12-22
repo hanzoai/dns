@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 )
 
 func TestHostPortOrFile(t *testing.T) {

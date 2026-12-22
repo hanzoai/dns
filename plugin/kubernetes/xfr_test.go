@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/transfer"
+	"github.com/hanzoai/dns/plugin/transfer"
 
 	"github.com/miekg/dns"
 )

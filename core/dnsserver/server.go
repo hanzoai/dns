@@ -12,16 +12,16 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/metrics/vars"
-	"github.com/coredns/coredns/plugin/pkg/edns"
-	"github.com/coredns/coredns/plugin/pkg/log"
-	cproxyproto "github.com/coredns/coredns/plugin/pkg/proxyproto"
-	"github.com/coredns/coredns/plugin/pkg/rcode"
-	"github.com/coredns/coredns/plugin/pkg/reuseport"
-	"github.com/coredns/coredns/plugin/pkg/trace"
-	"github.com/coredns/coredns/plugin/pkg/transport"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/metrics/vars"
+	"github.com/hanzoai/dns/plugin/pkg/edns"
+	"github.com/hanzoai/dns/plugin/pkg/log"
+	cproxyproto "github.com/hanzoai/dns/plugin/pkg/proxyproto"
+	"github.com/hanzoai/dns/plugin/pkg/rcode"
+	"github.com/hanzoai/dns/plugin/pkg/reuseport"
+	"github.com/hanzoai/dns/plugin/pkg/trace"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 	ot "github.com/opentracing/opentracing-go"
@@ -459,6 +459,7 @@ var EnableChaos = map[string]struct{}{
 	"chaos":   {},
 	"forward": {},
 	"proxy":   {},
+	"zap":     {},
 }
 
 // Quiet mode will not show any informative output on initialization.

@@ -5,8 +5,8 @@ import (
 	"strconv"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/plugin"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
+	"github.com/hanzoai/dns/plugin"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
 )
 
 var log = clog.NewWithPlugin("pprof")

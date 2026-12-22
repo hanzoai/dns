@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin/pkg/dnstest"
-	"github.com/coredns/coredns/plugin/pkg/proxy"
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin/pkg/dnstest"
+	"github.com/hanzoai/dns/plugin/pkg/proxy"
+	"github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 )

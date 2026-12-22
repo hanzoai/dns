@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 )

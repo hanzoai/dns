@@ -7,9 +7,9 @@ import (
 
 	"github.com/coredns/caddy"
 	"github.com/coredns/caddy/caddyfile"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/parse"
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/parse"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 
 	"github.com/miekg/dns"
 )
@@ -21,7 +21,7 @@ func init() {
 		Directives: func() []string { return Directives },
 		DefaultInput: func() caddy.Input {
 			return caddy.CaddyfileInput{
-				Filepath:       "Corefile",
+				Filepath:       "Dnsfile",
 				Contents:       []byte(".:" + Port + " {\nwhoami\nlog\n}\n"),
 				ServerTypeName: serverType,
 			}
@@ -90,6 +90,8 @@ func (h *dnsContext) InspectServerBlocks(_sourceFile string, serverBlocks []cadd
 					port = transport.HTTPSPort
 				case transport.HTTPS3:
 					port = transport.HTTPSPort
+				case transport.ZAP:
+					port = transport.ZAPPort
 				}
 			}
 
@@ -354,6 +356,13 @@ func makeServersForGroup(addr string, group []*Config) ([]caddy.Server, error) {
 
 		case transport.HTTPS3:
 			s, err := NewServerHTTPS3(addr, group)
+			if err != nil {
+				return nil, err
+			}
+			servers = append(servers, s)
+
+		case transport.ZAP:
+			s, err := NewServerZAP(addr, group)
 			if err != nil {
 				return nil, err
 			}

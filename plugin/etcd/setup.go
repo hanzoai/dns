@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
-	mwtls "github.com/coredns/coredns/plugin/pkg/tls"
-	"github.com/coredns/coredns/plugin/pkg/upstream"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
+	mwtls "github.com/hanzoai/dns/plugin/pkg/tls"
+	"github.com/hanzoai/dns/plugin/pkg/upstream"
 
 	etcdcv3 "go.etcd.io/etcd/client/v3"
 )

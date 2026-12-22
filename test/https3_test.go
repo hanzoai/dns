@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	ctls "github.com/coredns/coredns/plugin/pkg/tls"
+	ctls "github.com/hanzoai/dns/plugin/pkg/tls"
 
 	"github.com/miekg/dns"
 	"github.com/quic-go/quic-go/http3"

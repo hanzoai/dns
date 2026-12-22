@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
 )
 
 // maxRegexpLen is a hard limit on the length of a regex pattern to prevent

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coredns/coredns/core/dnsserver"
-	ctls "github.com/coredns/coredns/plugin/pkg/tls"
+	"github.com/hanzoai/dns/core/dnsserver"
+	ctls "github.com/hanzoai/dns/plugin/pkg/tls"
 
 	"github.com/miekg/dns"
 	"github.com/quic-go/quic-go"

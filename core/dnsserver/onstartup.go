@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/coredns/coredns/plugin/pkg/dnsutil"
+	"github.com/hanzoai/dns/plugin/pkg/dnsutil"
 )
 
 // checkZoneSyntax() checks whether the given string match 1035 Preferred Syntax or not.

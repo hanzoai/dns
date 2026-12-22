@@ -6,12 +6,12 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/file"
-	"github.com/coredns/coredns/plugin/metrics"
-	"github.com/coredns/coredns/plugin/pkg/upstream"
-	"github.com/coredns/coredns/plugin/transfer"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/file"
+	"github.com/hanzoai/dns/plugin/metrics"
+	"github.com/hanzoai/dns/plugin/pkg/upstream"
+	"github.com/hanzoai/dns/plugin/transfer"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

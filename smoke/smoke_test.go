@@ -1,16 +1,23 @@
-// Package smoke builds the binary the way the Dockerfile does and has it answer queries.
+// Package smoke builds the Hanzo DNS binary the way the Dockerfile does and
+// verifies branding, plugins, Dnsfile/Corefile compatibility, standard UDP/TCP
+// resolution, and native Pure-PQ ZAP (ML-KEM-1024 + ML-DSA-65) forwarding.
 //
 // The pod that runs the image (hanzo-inc/universe infra/lan/bare-metal-k3s/04-hanzo-dns.yaml)
 // is non-root, read-only and capability-free, and its Corefile names plugins a build can
-// leave out. The server blocks below are that Corefile with the listeners moved to
-// loopback ports an unprivileged user may bind, and the kubernetes block left out because
-// it needs an API server; the plugin is asserted compiled in instead.
+// leave out. The server blocks below exercise that configuration on loopback ports an
+// unprivileged user may bind (with the kubernetes block asserted compiled in).
 package smoke
 
 import (
 	"bytes"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"os"
@@ -26,10 +33,10 @@ import (
 // The Dockerfile and hanzo.yml build with the same tags.
 const tags = "grpcnotrace metrics"
 
-// Every plugin the manifest's Corefile uses.
+// Every plugin the cluster resolver manifest uses plus Hanzo-native plugins.
 var manifestPlugins = []string{
-	"cache", "errors", "forward", "health", "hosts", "kubernetes", "loop",
-	"prometheus", "ready", "reload", "rewrite", "template",
+	"cache", "errors", "forward", "hanzodns", "health", "hosts", "kubernetes",
+	"loop", "prometheus", "ready", "reload", "rewrite", "template", "zap",
 }
 
 const corefile = `. {
@@ -40,10 +47,10 @@ const corefile = `. {
     ready 127.0.0.1:%[2]d
     rewrite name exact edge.zt.hanzo.ai zt-ha.hanzo.svc.cluster.local
     hosts {
-        10.0.0.19 dgx
-        10.0.0.57 evo
-        10.0.0.235 van
-        10.43.7.7 zt-ha.hanzo.svc.cluster.local
+        192.0.2.19 node-a
+        192.0.2.57 node-b
+        192.0.2.235 node-c
+        198.51.100.7 zt-ha.hanzo.svc.cluster.local
         ttl 60
         fallthrough
     }
@@ -54,9 +61,20 @@ const corefile = `. {
     }
     loop
     reload
+    zap zap.hanzo.test zap://127.0.0.1:%[5]d {
+        tls %[6]s %[7]s %[8]s
+        tls_servername localhost
+    }
     forward . %[4]s {
         policy sequential
         health_check 5s
+    }
+}
+zap://.:%[5]d {
+    tls %[9]s %[10]s %[8]s
+    hosts {
+        203.0.113.53 pq.zap.hanzo.test
+        ttl 60
     }
 }
 digitalocean.com ondigitalocean.com digitaloceanspaces.com do-ai.run {
@@ -67,12 +85,24 @@ digitalocean.com ondigitalocean.com digitaloceanspaces.com do-ai.run {
 `
 
 func TestBinary(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "coredns")
+	bin := filepath.Join(t.TempDir(), "dns")
 	build := exec.Command("go", "build", "-tags", tags, "-trimpath", "-ldflags=-s -w", "-o", bin, ".")
 	build.Dir = ".."
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
+	}
+
+	verOut, err := exec.Command(bin, "-version").Output()
+	if err != nil {
+		t.Fatalf("-version: %v", err)
+	}
+	verStr := string(verOut)
+	if !strings.Contains(verStr, "Hanzo DNS") {
+		t.Errorf("-version = %q, want Hanzo DNS branding", verStr)
+	}
+	if strings.Contains(verStr, "CoreDNS") {
+		t.Errorf("-version = %q, must not contain CoreDNS branding", verStr)
 	}
 
 	out, err := exec.Command(bin, "-plugins").Output()
@@ -92,10 +122,15 @@ func TestBinary(t *testing.T) {
 		t.FailNow()
 	}
 
+	certDir := t.TempDir()
+	caPath, srvCert, srvKey, cliCert, cliKey := generateSmokeMLDSA65(t, certDir)
+
 	upstream := serveUpstream(t)
-	port, health, ready, metrics := freePort(t), freePort(t), freePort(t), freePort(t)
-	conf := filepath.Join(t.TempDir(), "Corefile")
-	if err := os.WriteFile(conf, []byte(fmt.Sprintf(corefile, health, ready, metrics, upstream)), 0o600); err != nil {
+	port, health, ready, metrics, zapPort := freePort(t), freePort(t), freePort(t), freePort(t), freePort(t)
+	confDir := t.TempDir()
+	conf := filepath.Join(confDir, "Dnsfile")
+	cfgText := fmt.Sprintf(corefile, health, ready, metrics, upstream, zapPort, cliCert, cliKey, caPath, srvCert, srvKey)
+	if err := os.WriteFile(conf, []byte(cfgText), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,10 +143,10 @@ func TestBinary(t *testing.T) {
 	exited := make(chan error, 1)
 	go func() { exited <- srv.Wait() }()
 	t.Cleanup(func() {
-		srv.Process.Kill()
+		_ = srv.Process.Kill()
 		<-exited
 		if t.Failed() {
-			t.Logf("coredns output:\n%s", log.String())
+			t.Logf("dns output:\n%s", log.String())
 		}
 	})
 
@@ -128,14 +163,14 @@ func TestBinary(t *testing.T) {
 	for {
 		select {
 		case err := <-exited:
-			t.Fatalf("coredns exited before it was ready: %v", err)
+			t.Fatalf("dns exited before it was ready: %v", err)
 		default:
 		}
 		if code, _ := probe(ready, "/ready"); code == http.StatusOK {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("coredns was not ready in 30s")
+			t.Fatal("dns was not ready in 30s")
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -150,10 +185,11 @@ func TestBinary(t *testing.T) {
 		rcode            int
 		a                string
 	}{
-		{"hosts over udp", "udp", "dgx.", dns.RcodeSuccess, "10.0.0.19"},
-		{"hosts over tcp", "tcp", "van.", dns.RcodeSuccess, "10.0.0.235"},
-		{"rewrite", "udp", "edge.zt.hanzo.ai.", dns.RcodeSuccess, "10.43.7.7"},
+		{"hosts over udp", "udp", "node-a.", dns.RcodeSuccess, "192.0.2.19"},
+		{"hosts over tcp", "tcp", "node-c.", dns.RcodeSuccess, "192.0.2.235"},
+		{"rewrite", "udp", "edge.zt.hanzo.ai.", dns.RcodeSuccess, "198.51.100.7"},
 		{"forward", "udp", "example.test.", dns.RcodeSuccess, "192.0.2.7"},
+		{"pure-pq zap forward to zap server", "udp", "pq.zap.hanzo.test.", dns.RcodeSuccess, "203.0.113.53"},
 		{"template", "udp", "api.digitalocean.com.", dns.RcodeNameError, ""},
 	}
 	for _, c := range cases {
@@ -183,6 +219,73 @@ func TestBinary(t *testing.T) {
 	if _, body := probe(metrics, "/metrics"); !strings.Contains(body, "coredns_dns_requests_total{") {
 		t.Errorf("no coredns_dns_requests_total sample in /metrics:\n%s", body)
 	}
+}
+
+func generateSmokeMLDSA65(t *testing.T, dir string) (caPath, srvCert, srvKey, cliCert, cliKey string) {
+	t.Helper()
+	caPriv, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatalf("mldsa.GenerateKey(CA): %v", err)
+	}
+	caTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "smoke-ca"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, caPriv.Public(), caPriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caPath = filepath.Join(dir, "ca.crt")
+	if err := os.WriteFile(caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	issue := func(serial int64, name string, eku x509.ExtKeyUsage) (string, string) {
+		priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
+		if err != nil {
+			t.Fatal(err)
+		}
+		tmpl := &x509.Certificate{
+			SerialNumber: big.NewInt(serial),
+			Subject:      pkix.Name{CommonName: name},
+			NotBefore:    time.Now().Add(-time.Hour),
+			NotAfter:     time.Now().Add(time.Hour),
+			KeyUsage:     x509.KeyUsageDigitalSignature,
+			ExtKeyUsage:  []x509.ExtKeyUsage{eku},
+			DNSNames:     []string{"localhost"},
+			IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		}
+		der, err := x509.CreateCertificate(rand.Reader, tmpl, caCert, priv.Public(), caPriv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cPath := filepath.Join(dir, name+".crt")
+		kPath := filepath.Join(dir, name+".key")
+		if err := os.WriteFile(cPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(kPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return cPath, kPath
+	}
+
+	srvCert, srvKey = issue(2, "server", x509.ExtKeyUsageServerAuth)
+	cliCert, cliKey = issue(3, "client", x509.ExtKeyUsageClientAuth)
+	return caPath, srvCert, srvKey, cliCert, cliKey
 }
 
 // serveUpstream answers example.test with 192.0.2.7 and everything else NXDOMAIN, which is

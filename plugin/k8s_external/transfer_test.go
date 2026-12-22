@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/kubernetes"
-	"github.com/coredns/coredns/plugin/test"
-	"github.com/coredns/coredns/plugin/transfer"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/kubernetes"
+	"github.com/hanzoai/dns/plugin/test"
+	"github.com/hanzoai/dns/plugin/transfer"
 
 	"github.com/miekg/dns"
 )

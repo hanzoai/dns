@@ -5,8 +5,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/coredns/coredns/plugin/cache/freq"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/cache/freq"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

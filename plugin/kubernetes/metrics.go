@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/coredns/coredns/plugin"
+	"github.com/hanzoai/dns/plugin"
 
 	"k8s.io/client-go/tools/metrics"
 	metric "lux.network/metric"

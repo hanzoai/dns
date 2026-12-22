@@ -3,7 +3,7 @@ package parse
 import (
 	"testing"
 
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 )
 
 func TestTransport(t *testing.T) {
@@ -16,6 +16,8 @@ func TestTransport(t *testing.T) {
 		{"grpc://example.org:1443 ", transport.GRPC},
 		{"tls://example.org ", transport.TLS},
 		{"https://example.org ", transport.HTTPS},
+		{"zap://.:9654", transport.ZAP},
+		{"zap://dns.zt:9654", transport.ZAP},
 	} {
 		actual, _ := Transport(test.input)
 		if actual != test.expected {

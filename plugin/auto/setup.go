@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/metrics"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/plugin/pkg/upstream"
-	"github.com/coredns/coredns/plugin/transfer"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/metrics"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/plugin/pkg/upstream"
+	"github.com/hanzoai/dns/plugin/transfer"
 )
 
 var log = clog.NewWithPlugin("auto")

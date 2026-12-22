@@ -4,14 +4,14 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/file"
-	"github.com/coredns/coredns/plugin/pkg/fall"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/plugin/pkg/parse"
-	"github.com/coredns/coredns/plugin/pkg/upstream"
-	"github.com/coredns/coredns/plugin/transfer"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/file"
+	"github.com/hanzoai/dns/plugin/pkg/fall"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/plugin/pkg/parse"
+	"github.com/hanzoai/dns/plugin/pkg/upstream"
+	"github.com/hanzoai/dns/plugin/transfer"
 )
 
 var log = clog.NewWithPlugin("secondary")

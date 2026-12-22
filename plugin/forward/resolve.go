@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coredns/coredns/plugin/pkg/parse"
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/pkg/parse"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 
 	"github.com/miekg/dns"
 )

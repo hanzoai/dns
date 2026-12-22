@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
+	"github.com/hanzoai/dns/plugin"
 )
 
 // parseIP calls discards any v6 zone info, before calling net.ParseIP.

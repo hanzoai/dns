@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/plugin/pkg/replacer"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/plugin/pkg/replacer"
 )
 
 var log = clog.NewWithPlugin("dnstap")

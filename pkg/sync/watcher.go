@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/coredns/coredns/pkg/cloudflare"
+	"github.com/hanzoai/dns/pkg/cloudflare"
 
 	_ "github.com/lib/pq" // PostgreSQL driver
 )

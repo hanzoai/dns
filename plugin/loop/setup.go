@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/dnsutil"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/dnsutil"
 )
 
 func init() { plugin.Register("loop", setup) }

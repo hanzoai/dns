@@ -4,8 +4,8 @@ package main
 //go:generate go run owners_generate.go
 
 import (
-	_ "github.com/coredns/coredns/core/plugin" // Plug in CoreDNS.
-	"github.com/coredns/coredns/coremain"
+	_ "github.com/hanzoai/dns/core/plugin" // Plug in Hanzo DNS plugins.
+	"github.com/hanzoai/dns/coremain"
 )
 
 func main() {

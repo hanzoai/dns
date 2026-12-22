@@ -1,7 +1,7 @@
 package trace
 
 import (
-	clog "github.com/coredns/coredns/plugin/pkg/log"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
 )
 
 // loggerAdapter is a simple adapter around plugin logger made to implement io.Writer and ddtrace.Logger interface

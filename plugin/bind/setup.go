@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/log"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/log"
 )
 
 func setup(c *caddy.Controller) error {

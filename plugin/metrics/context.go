@@ -3,7 +3,7 @@ package metrics
 import (
 	"context"
 
-	"github.com/coredns/coredns/core/dnsserver"
+	"github.com/hanzoai/dns/core/dnsserver"
 )
 
 // WithServer returns the current server handling the request. It returns the

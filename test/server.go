@@ -4,9 +4,9 @@ import (
 	"sync"
 
 	"github.com/coredns/caddy"
-	_ "github.com/coredns/coredns/core" // Hook in CoreDNS.
-	"github.com/coredns/coredns/core/dnsserver"
-	_ "github.com/coredns/coredns/core/plugin" // Load all managed plugins in github.com/coredns/coredns.
+	_ "github.com/hanzoai/dns/core" // Hook in CoreDNS.
+	"github.com/hanzoai/dns/core/dnsserver"
+	_ "github.com/hanzoai/dns/core/plugin" // Load all managed plugins in github.com/hanzoai/dns.
 )
 
 var mu sync.Mutex

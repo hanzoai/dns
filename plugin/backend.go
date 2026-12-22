@@ -3,8 +3,8 @@ package plugin
 import (
 	"context"
 
-	"github.com/coredns/coredns/plugin/etcd/msg"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/etcd/msg"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

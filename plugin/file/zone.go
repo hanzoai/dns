@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coredns/coredns/plugin/file/tree"
-	"github.com/coredns/coredns/plugin/pkg/upstream"
+	"github.com/hanzoai/dns/plugin/file/tree"
+	"github.com/hanzoai/dns/plugin/pkg/upstream"
 
 	"github.com/miekg/dns"
 )

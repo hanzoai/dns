@@ -62,6 +62,7 @@ var Directives = []string{
 	"etcd",
 	"hanzodns",
 	"loop",
+	"zap",
 	"forward",
 	"grpc",
 	"erratic",

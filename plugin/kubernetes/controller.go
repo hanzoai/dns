@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/coredns/coredns/plugin/kubernetes/object"
+	"github.com/hanzoai/dns/plugin/kubernetes/object"
 
 	api "k8s.io/api/core/v1"
 	discovery "k8s.io/api/discovery/v1"

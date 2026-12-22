@@ -4,7 +4,7 @@ import (
 	"math/rand"
 	"time"
 
-	"github.com/coredns/coredns/plugin/transfer"
+	"github.com/hanzoai/dns/plugin/transfer"
 
 	"github.com/miekg/dns"
 )

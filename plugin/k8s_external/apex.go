@@ -1,8 +1,8 @@
 package external
 
 import (
-	"github.com/coredns/coredns/plugin/pkg/dnsutil"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/pkg/dnsutil"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

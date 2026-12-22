@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/plugin/pkg/fall"
+	"github.com/hanzoai/dns/plugin/pkg/fall"
 )
 
 func TestSetup(t *testing.T) {

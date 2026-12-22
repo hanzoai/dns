@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/dnstest"
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/dnstest"
+	"github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 )
@@ -213,7 +213,7 @@ type verification struct {
 
 // TestPrefetchDedup verifies that concurrent hits on a single cache item
 // dispatch at most one prefetch goroutine, on both the serve_stale and
-// shouldPrefetch paths. See https://github.com/coredns/coredns/issues/7904.
+// shouldPrefetch paths. See https://github.com/hanzoai/dns/issues/7904.
 func TestPrefetchDedup(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

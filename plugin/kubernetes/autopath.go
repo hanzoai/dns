@@ -1,9 +1,9 @@
 package kubernetes
 
 import (
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/kubernetes/object"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/kubernetes/object"
+	"github.com/hanzoai/dns/request"
 )
 
 // AutoPath implements the AutoPathFunc call from the autopath plugin.

@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/fall"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/fall"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

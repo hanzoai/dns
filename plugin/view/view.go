@@ -3,9 +3,9 @@ package view
 import (
 	"context"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/expression"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/expression"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"

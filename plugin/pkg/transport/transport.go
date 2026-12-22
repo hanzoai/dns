@@ -1,6 +1,6 @@
 package transport
 
-// These transports are supported by CoreDNS.
+// These transports are supported by Hanzo DNS.
 const (
 	DNS    = "dns"
 	TLS    = "tls"
@@ -9,6 +9,7 @@ const (
 	HTTPS  = "https"
 	HTTPS3 = "https3"
 	UNIX   = "unix"
+	ZAP    = "zap"
 )
 
 // Port numbers for the various transports.
@@ -23,4 +24,10 @@ const (
 	GRPCPort = "443"
 	// HTTPSPort is the default port for DNS-over-HTTPS.
 	HTTPSPort = "443"
+	// ZAPPort is the default port for DNS-over-ZAP (Pure-PQ mTLS 1.3).
+	ZAPPort = "9654"
 )
+
+// ZAPMethodQuery is the ZAP RPC method ordinal carrying a raw RFC 1035 wire DNS
+// query payload and returning the raw RFC 1035 wire DNS response payload.
+const ZAPMethodQuery uint32 = 1

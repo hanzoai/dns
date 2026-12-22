@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coredns/coredns/plugin/pkg/dnstest"
-	testutil "github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/pkg/dnstest"
+	testutil "github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 )

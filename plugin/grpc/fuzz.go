@@ -5,9 +5,9 @@ package grpc
 import (
 	"context"
 
-	"github.com/coredns/coredns/pb"
-	"github.com/coredns/coredns/plugin/pkg/fuzz"
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/pb"
+	"github.com/hanzoai/dns/plugin/pkg/fuzz"
+	"github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 	grpcgo "google.golang.org/grpc"

@@ -6,7 +6,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/etcd/msg"
+	"github.com/hanzoai/dns/plugin/etcd/msg"
 
 	"github.com/miekg/dns"
 )

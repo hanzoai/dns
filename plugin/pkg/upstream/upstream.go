@@ -5,9 +5,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/coredns/coredns/core/dnsserver"
-	"github.com/coredns/coredns/plugin/pkg/nonwriter"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin/pkg/nonwriter"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

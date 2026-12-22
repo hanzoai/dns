@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/coredns/coredns/pkg/cloudflare"
+	"github.com/hanzoai/dns/pkg/cloudflare"
 )
 
 // syncToCloudflare syncs records with sync_to_cloudflare=true to Cloudflare.

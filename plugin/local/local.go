@@ -5,9 +5,9 @@ import (
 	"net"
 	"strings"
 
-	"github.com/coredns/coredns/plugin"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

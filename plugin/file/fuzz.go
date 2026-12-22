@@ -5,8 +5,8 @@ package file
 import (
 	"strings"
 
-	"github.com/coredns/coredns/plugin/pkg/fuzz"
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/pkg/fuzz"
+	"github.com/hanzoai/dns/plugin/test"
 )
 
 // Fuzz fuzzes file.

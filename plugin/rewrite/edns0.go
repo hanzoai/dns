@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/coredns/coredns/plugin/metadata"
-	"github.com/coredns/coredns/plugin/pkg/edns"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/metadata"
+	"github.com/hanzoai/dns/plugin/pkg/edns"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

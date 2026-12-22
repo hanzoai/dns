@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/coredns/coredns/plugin/file"
+	"github.com/hanzoai/dns/plugin/file"
 
 	"github.com/miekg/dns"
 )

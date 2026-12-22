@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/pkg/nonwriter"
-	"github.com/coredns/coredns/plugin/pkg/response"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/pkg/nonwriter"
+	"github.com/hanzoai/dns/plugin/pkg/response"
 
 	"github.com/miekg/dns"
 )

@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/coredns/coredns/plugin/pkg/dnsutil"
+	"github.com/hanzoai/dns/plugin/pkg/dnsutil"
 
 	"github.com/miekg/dns"
 )

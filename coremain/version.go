@@ -1,8 +1,8 @@
 package coremain
 
-// Various CoreDNS constants.
+// Various Hanzo DNS constants.
 const (
 	CoreVersion = "1.14.3"
-	CoreName    = "CoreDNS"
+	CoreName    = "Hanzo DNS"
 	serverType  = "dns"
 )

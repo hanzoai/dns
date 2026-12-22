@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/metrics"
-	"github.com/coredns/coredns/plugin/pkg/dnsutil"
-	clog "github.com/coredns/coredns/plugin/pkg/log"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/metrics"
+	"github.com/hanzoai/dns/plugin/pkg/dnsutil"
+	clog "github.com/hanzoai/dns/plugin/pkg/log"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/hashicorp/nomad/api"
 	"github.com/miekg/dns"

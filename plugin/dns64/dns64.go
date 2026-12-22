@@ -9,11 +9,11 @@ import (
 	"net"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
-	"github.com/coredns/coredns/plugin/metrics"
-	"github.com/coredns/coredns/plugin/pkg/nonwriter"
-	"github.com/coredns/coredns/plugin/pkg/response"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin"
+	"github.com/hanzoai/dns/plugin/metrics"
+	"github.com/hanzoai/dns/plugin/pkg/nonwriter"
+	"github.com/hanzoai/dns/plugin/pkg/response"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

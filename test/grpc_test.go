@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coredns/coredns/pb"
+	"github.com/hanzoai/dns/pb"
 
 	"github.com/miekg/dns"
 	"google.golang.org/grpc"

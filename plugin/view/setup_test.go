@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/coredns/caddy"
-	ptest "github.com/coredns/coredns/plugin/test"
+	ptest "github.com/hanzoai/dns/plugin/test"
 
 	"github.com/miekg/dns"
 )

@@ -1,4 +1,4 @@
-// Package coremain contains the functions for starting CoreDNS.
+// Package coremain contains the functions for starting Hanzo DNS.
 package coremain
 
 import (
@@ -11,17 +11,22 @@ import (
 	"strings"
 
 	"github.com/coredns/caddy"
-	"github.com/coredns/coredns/core/dnsserver"
+	"github.com/hanzoai/dns/core/dnsserver"
 
 	"go.uber.org/automaxprocs/maxprocs"
 )
 
+// defaultConfigFiles lists the default configuration filenames checked in order
+// when -conf is not provided. Dnsfile is canonical; Corefile is preserved as a
+// drop-in fallback for existing Kubernetes ConfigMaps.
+var defaultConfigFiles = []string{"Dnsfile", "Corefile"}
+
 func init() {
-	caddy.DefaultConfigFile = "Corefile"
+	caddy.DefaultConfigFile = defaultConfigFiles[0]
 	caddy.Quiet = true // don't show init stuff from caddy
 	setVersion()
 
-	flag.StringVar(&conf, "conf", "", "Corefile to load (default \""+caddy.DefaultConfigFile+"\")")
+	flag.StringVar(&conf, "conf", "", "Dnsfile or Corefile to load (default \"Dnsfile\", fallback \"Corefile\")")
 	flag.BoolVar(&plugins, "plugins", false, "List installed plugins")
 	flag.StringVar(&caddy.PidFile, "pidfile", "", "Path to write pid file")
 	flag.BoolVar(&version, "version", false, "Show version")
@@ -37,7 +42,7 @@ func init() {
 	caddy.AppVersion = CoreVersion
 }
 
-// Run is CoreDNS's main() function.
+// Run is Hanzo DNS's main() function.
 func Run() {
 	caddy.TrapSignals()
 	flag.Parse()
@@ -63,7 +68,7 @@ func Run() {
 		log.Println("[WARNING] Failed to set GOMAXPROCS:", err)
 	}
 
-	// Get Corefile input
+	// Get Dnsfile / Corefile input
 	corefile, err := caddy.LoadCaddyfile(serverType)
 	if err != nil {
 		mustLogFatal(err)
@@ -117,20 +122,23 @@ func confLoader(serverType string) (caddy.Input, error) {
 	}, nil
 }
 
-// defaultLoader loads the Corefile from the current working directory.
+// defaultLoader loads Dnsfile (or falls back to Corefile) from the current working directory.
 func defaultLoader(serverType string) (caddy.Input, error) {
-	contents, err := os.ReadFile(caddy.DefaultConfigFile)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
+	for _, name := range defaultConfigFiles {
+		contents, err := os.ReadFile(name)
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return nil, err
 		}
-		return nil, err
+		return caddy.CaddyfileInput{
+			Contents:       contents,
+			Filepath:       name,
+			ServerTypeName: serverType,
+		}, nil
 	}
-	return caddy.CaddyfileInput{
-		Contents:       contents,
-		Filepath:       caddy.DefaultConfigFile,
-		ServerTypeName: serverType,
-	}, nil
+	return nil, nil
 }
 
 // showVersion prints the version that is starting.
@@ -142,15 +150,15 @@ func showVersion() {
 	}
 }
 
-// versionString returns the CoreDNS version as a string.
+// versionString returns the Hanzo DNS version as a string.
 func versionString() string {
 	return fmt.Sprintf("%s-%s\n", caddy.AppName, caddy.AppVersion)
 }
 
-// releaseString returns the release information related to CoreDNS version:
+// releaseString returns the release information related to Hanzo DNS version:
 // <OS>/<ARCH>, <go version>, <commit>
 // e.g.,
-// linux/amd64, go1.8.3, a6d2d7b5
+// linux/amd64, go1.27.1, a6d2d7b5
 func releaseString() string {
 	return fmt.Sprintf("%s/%s, %s, %s\n", runtime.GOOS, runtime.GOARCH, runtime.Version(), GitCommit)
 }
@@ -192,6 +200,6 @@ var (
 	gitShortStat     string // git diff-index --shortstat
 	gitFilesModified string // git diff-index --name-only HEAD
 
-	// GitCommit contains the commit where we built CoreDNS from.
+	// GitCommit contains the commit where we built Hanzo DNS from.
 	GitCommit string
 )

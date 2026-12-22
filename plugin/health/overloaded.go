@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
+	"github.com/hanzoai/dns/plugin"
 
 	metric "lux.network/metric"
 )

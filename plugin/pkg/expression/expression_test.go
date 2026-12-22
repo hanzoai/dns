@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/metadata"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/metadata"
+	"github.com/hanzoai/dns/request"
 )
 
 func TestInCidr(t *testing.T) {

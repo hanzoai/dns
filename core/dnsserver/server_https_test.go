@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coredns/coredns/plugin"
+	"github.com/hanzoai/dns/plugin"
 
 	"github.com/miekg/dns"
 )

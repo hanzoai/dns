@@ -111,22 +111,22 @@ func TestConfLoader(t *testing.T) {
 }
 
 func TestDefaultLoader(t *testing.T) {
-	// The working directory matters because defaultLoader() looks for "Corefile" in the current directory
+	// The working directory matters because defaultLoader() looks for "Dnsfile" then "Corefile".
 	tmpDir := t.TempDir()
 	t.Chdir(tmpDir)
 
-	// Test without Corefile
+	// Test without Dnsfile or Corefile
 	input, err := defaultLoader("dns")
 	if err != nil {
-		t.Errorf("Expected no error for missing Corefile, got: %v", err)
+		t.Errorf("Expected no error for missing config file, got: %v", err)
 	}
 	if input != nil {
-		t.Errorf("Expected nil input for missing Corefile, got: %v", input)
+		t.Errorf("Expected nil input for missing config file, got: %v", input)
 	}
 
-	// Test with Corefile
-	testContents := []byte("example.org:53 {\n    whoami\n}\n")
-	if err := os.WriteFile(filepath.Join(tmpDir, "Corefile"), testContents, 0o644); err != nil {
+	// Test fallback to Corefile
+	coreContents := []byte("example.org:53 {\n    whoami\n}\n")
+	if err := os.WriteFile(filepath.Join(tmpDir, "Corefile"), coreContents, 0o644); err != nil {
 		t.Fatalf("Failed to write Corefile: %v", err)
 	}
 
@@ -141,23 +141,49 @@ func TestDefaultLoader(t *testing.T) {
 		if !ok {
 			t.Errorf("Expected input to be caddy.CaddyfileInput")
 		}
-		if string(caddyInput.Contents) != string(testContents) {
-			t.Errorf("Expected contents %q, got %q", testContents, caddyInput.Contents)
+		if caddyInput.Filepath != "Corefile" {
+			t.Errorf("Expected Filepath %q, got %q", "Corefile", caddyInput.Filepath)
+		}
+		if string(caddyInput.Contents) != string(coreContents) {
+			t.Errorf("Expected contents %q, got %q", coreContents, caddyInput.Contents)
 		}
 		if caddyInput.ServerTypeName != "dns" {
 			t.Errorf("Expected ServerTypeName to be %q, got %q", "dns", caddyInput.ServerTypeName)
 		}
 	}
 
-	if runtime.GOOS != "windows" {
-		// Create a file but make it unreadable
-		tmpFile := filepath.Join(tmpDir, "Corefile")
-		if err := os.WriteFile(tmpFile, []byte("test"), 0644); err != nil {
-			t.Fatalf("Failed to create test file: %v", err)
+	// Test Dnsfile takes precedence over Corefile
+	dnsContents := []byte("hanzo.ai:53 {\n    whoami\n}\n")
+	if err := os.WriteFile(filepath.Join(tmpDir, "Dnsfile"), dnsContents, 0o644); err != nil {
+		t.Fatalf("Failed to write Dnsfile: %v", err)
+	}
+
+	input, err = defaultLoader("dns")
+	if err != nil {
+		t.Errorf("Expected no error for valid Dnsfile, got: %v", err)
+	}
+	if input == nil {
+		t.Errorf("Expected non-nil input for valid Dnsfile")
+	} else {
+		caddyInput, ok := input.(caddy.CaddyfileInput)
+		if !ok {
+			t.Errorf("Expected input to be caddy.CaddyfileInput")
 		}
+		if caddyInput.Filepath != "Dnsfile" {
+			t.Errorf("Expected Filepath %q, got %q", "Dnsfile", caddyInput.Filepath)
+		}
+		if string(caddyInput.Contents) != string(dnsContents) {
+			t.Errorf("Expected contents %q, got %q", dnsContents, caddyInput.Contents)
+		}
+	}
+
+	if runtime.GOOS != "windows" {
+		// Make Dnsfile unreadable
+		tmpFile := filepath.Join(tmpDir, "Dnsfile")
 		if err := os.Chmod(tmpFile, 0000); err != nil {
 			t.Fatalf("Failed to change permissions: %v", err)
 		}
+		t.Cleanup(func() { _ = os.Chmod(tmpFile, 0644) })
 
 		// Root reads a 0000 file regardless of its mode, so there is no error
 		// to expect. CI runs as root in a container.
@@ -167,10 +193,10 @@ func TestDefaultLoader(t *testing.T) {
 
 		input, err = defaultLoader("dns")
 		if err == nil {
-			t.Error("Expected error for unreadable Corefile but got none")
+			t.Error("Expected error for unreadable Dnsfile but got none")
 		}
 		if input != nil {
-			t.Error("Expected nil input for unreadable Corefile")
+			t.Error("Expected nil input for unreadable Dnsfile")
 		}
 	}
 }

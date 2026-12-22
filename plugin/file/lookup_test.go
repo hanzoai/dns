@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/pkg/dnstest"
-	"github.com/coredns/coredns/plugin/pkg/fall"
-	"github.com/coredns/coredns/plugin/test"
-	"github.com/coredns/coredns/request"
+	"github.com/hanzoai/dns/plugin/pkg/dnstest"
+	"github.com/hanzoai/dns/plugin/pkg/fall"
+	"github.com/hanzoai/dns/plugin/test"
+	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
 )

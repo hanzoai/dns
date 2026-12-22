@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/test"
 )
 
 func TestTempFile(t *testing.T) {

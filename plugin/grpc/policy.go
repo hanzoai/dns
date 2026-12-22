@@ -4,7 +4,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/coredns/coredns/plugin/pkg/rand"
+	"github.com/hanzoai/dns/plugin/pkg/rand"
 )
 
 // Policy defines a policy we use for selecting upstreams.

@@ -3,7 +3,7 @@ package parse
 import (
 	"strings"
 
-	"github.com/coredns/coredns/plugin/pkg/transport"
+	"github.com/hanzoai/dns/plugin/pkg/transport"
 )
 
 // Transport returns the transport defined in s and a string where the
@@ -38,6 +38,10 @@ func Transport(s string) (trans string, addr string) {
 	case strings.HasPrefix(s, transport.UNIX+"://"):
 		s = s[len(transport.UNIX+"://"):]
 		return transport.UNIX, s
+
+	case strings.HasPrefix(s, transport.ZAP+"://"):
+		s = s[len(transport.ZAP+"://"):]
+		return transport.ZAP, s
 	}
 	return transport.DNS, s
 }

@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/coredns/coredns/plugin/test"
+	"github.com/hanzoai/dns/plugin/test"
 )
 
 func getPEMFiles(t *testing.T) (cert, key, ca string) {
