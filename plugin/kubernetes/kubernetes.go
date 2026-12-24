@@ -520,8 +520,12 @@ func (k *Kubernetes) findServices(r recordRequest, zone string) (services []msg.
 				for _, eps := range ep.Subsets {
 					for _, addr := range eps.Addresses {
 						// See comments in parse.go parseRequest about the endpoint handling.
+						// Also match EndpointAddress.NodeName so per-node DaemonSet endpoints
+						// (e.g. <node>.<svc>.<ns>.svc.<zone>) resolve natively without a
+						// node-labeler controller or per-node Services.
 						if r.endpoint != "" {
-							if !match(r.endpoint, endpointHostname(addr, k.endpointNameMode)) {
+							if !match(r.endpoint, endpointHostname(addr, k.endpointNameMode)) &&
+								!(addr.NodeName != "" && match(r.endpoint, addr.NodeName)) {
 								continue
 							}
 						}
