@@ -6,7 +6,7 @@ CHECKS:=check
 BUILDOPTS?=-v
 # metrics: activate luxfi/metric's collecting registry (the default is a no-op
 # stub gated behind //go:build metrics); Hanzo DNS's /metrics needs it.
-GOTAGS?=grpcnotrace metrics
+GOTAGS?=metrics
 GOPATH?=$(HOME)/go
 MAKEPWD:=$(dir $(realpath $(firstword $(MAKEFILE_LIST))))
 CGO_ENABLED?=0

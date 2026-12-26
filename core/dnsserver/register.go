@@ -341,11 +341,7 @@ func makeServersForGroup(addr string, group []*Config) ([]caddy.Server, error) {
 			servers = append(servers, s)
 
 		case transport.GRPC:
-			s, err := NewServergRPC(addr, group)
-			if err != nil {
-				return nil, err
-			}
-			servers = append(servers, s)
+			return nil, fmt.Errorf("grpc:// transport removed in favor of native Pure-PQ ZAP (use zap://.:9654)")
 
 		case transport.HTTPS:
 			s, err := NewServerHTTPS(addr, group)

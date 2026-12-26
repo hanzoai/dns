@@ -61,9 +61,8 @@ func TestNewServer(t *testing.T) {
 		t.Errorf("Expected no error for NewServer, got %s", err)
 	}
 
-	_, err = NewServergRPC("127.0.0.1:53", []*Config{testConfig("grpc", testPlugin{})})
-	if err != nil {
-		t.Errorf("Expected no error for NewServergRPC, got %s", err)
+	if _, err := makeServersForGroup("grpc://127.0.0.1:443", []*Config{testConfig("grpc", testPlugin{})}); err == nil {
+		t.Errorf("Expected error for removed grpc:// transport, got nil")
 	}
 
 	_, err = NewServerTLS("127.0.0.1:53", []*Config{testConfig("tls", testPlugin{})})

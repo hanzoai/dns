@@ -28,7 +28,7 @@ test:
   - name: build
     run: |
       set -e
-      TAGS="grpcnotrace metrics"
+      TAGS="metrics"
       go build -tags "$TAGS" ./...
       # ./test is the integration package: 48 files that start real servers and
       # talk to them over loopback with hardcoded read deadlines. In a runner

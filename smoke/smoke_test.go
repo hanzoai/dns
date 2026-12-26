@@ -31,7 +31,7 @@ import (
 )
 
 // The Dockerfile and hanzo.yml build with the same tags.
-const tags = "grpcnotrace metrics"
+const tags = "metrics"
 
 // Every plugin the cluster resolver manifest uses plus Hanzo-native plugins.
 var manifestPlugins = []string{

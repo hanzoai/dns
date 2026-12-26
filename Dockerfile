@@ -18,7 +18,7 @@ RUN --mount=type=secret,id=GIT_AUTH_TOKEN \
     go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -tags "grpcnotrace metrics" -trimpath -ldflags="-s -w" -o /dns .
+    go build -tags "metrics" -trimpath -ldflags="-s -w" -o /dns .
 
 # The binary and what a static Go program reads: CA bundle, zoneinfo, and the 65532 account.
 # The binary carries no file capability. The pod binds :53 as 65532 through the
