@@ -37,12 +37,12 @@ require (
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
-	hanzo.ai/fabric v0.1.2
+	hanzo.ai/fabric v0.1.5
 	k8s.io/api v0.35.4
 	k8s.io/apimachinery v0.35.4
 	k8s.io/client-go v0.35.4
 	k8s.io/klog/v2 v2.140.0
-	lux.network/metric v1.11.5
+	lux.network/metric v1.11.6-0.20261227102854-8b26db7e9205
 	sigs.k8s.io/mcs-api v0.5.0
 	zap-proto.io/go v1.9.10
 )
@@ -118,12 +118,11 @@ require (
 	github.com/gorilla/securecookie v1.1.2 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/grandcat/zeroconf v1.0.0 // indirect
-	github.com/hanzozt/channel/v4 v4.3.10 // indirect
+	github.com/hanzozt/channel/v4 v4.3.12 // indirect
 	github.com/hanzozt/edge-api v0.27.7 // indirect
 	github.com/hanzozt/foundation/v2 v2.0.92 // indirect
-	github.com/hanzozt/identity v1.0.129 // indirect
-	github.com/hanzozt/metrics v1.4.6 // indirect
-	github.com/hanzozt/sdk-golang v1.6.1 // indirect
+	github.com/hanzozt/identity v1.0.130 // indirect
+	github.com/hanzozt/sdk-golang v1.6.5 // indirect
 	github.com/hanzozt/secretstream v0.1.51 // indirect
 	github.com/hanzozt/transport/v2 v2.0.216 // indirect
 	github.com/hashicorp/cronexpr v1.1.3 // indirect
@@ -153,7 +152,6 @@ require (
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/orcaman/concurrent-map/v2 v2.0.1 // indirect
 	github.com/oschwald/maxminddb-golang/v2 v2.3.0 // indirect
-	github.com/parallaxsecond/parsec-client-go v0.0.0-20221025095442-f0a77d263cf9 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/power-devops/perfstat v0.0.0-20240221224432-82ca36839d55 // indirect
