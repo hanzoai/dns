@@ -17,7 +17,6 @@ import (
 	_ "github.com/hanzoai/dns/plugin/debug"
 	_ "github.com/hanzoai/dns/plugin/dns64"
 	_ "github.com/hanzoai/dns/plugin/dnssec"
-	_ "github.com/hanzoai/dns/plugin/dnstap"
 	_ "github.com/hanzoai/dns/plugin/erratic"
 	_ "github.com/hanzoai/dns/plugin/errors"
 	_ "github.com/hanzoai/dns/plugin/file"

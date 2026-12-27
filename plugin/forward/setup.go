@@ -13,7 +13,6 @@ import (
 	"github.com/coredns/caddy"
 	"github.com/hanzoai/dns/core/dnsserver"
 	"github.com/hanzoai/dns/plugin"
-	"github.com/hanzoai/dns/plugin/dnstap"
 	"github.com/hanzoai/dns/plugin/pkg/parse"
 	"github.com/hanzoai/dns/plugin/pkg/proxy"
 	pkgtls "github.com/hanzoai/dns/plugin/pkg/tls"
@@ -54,12 +53,6 @@ func setup(c *caddy.Controller) error {
 
 		c.OnStartup(func() error {
 			return f.OnStartup()
-		})
-		c.OnStartup(func() error {
-			if taph := dnsserver.GetConfig(c).Handler("dnstap"); taph != nil {
-				f.SetTapPlugin(taph.(*dnstap.Dnstap))
-			}
-			return nil
 		})
 
 		c.OnShutdown(func() error {

@@ -23,17 +23,13 @@
 package test
 
 import (
-	"bufio"
 	"fmt"
-	"io"
-	"mime"
 	"net/http"
 	"strconv"
 
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
-	"google.golang.org/protobuf/encoding/protodelim"
 )
 
 type (
@@ -233,38 +229,18 @@ func fetchMetricFamilies(url string, ch chan<- *dto.MetricFamily) {
 		return
 	}
 
-	mediatype, params, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if err == nil && mediatype == "application/vnd.google.protobuf" &&
-		params["encoding"] == "delimited" &&
-		params["proto"] == "io.prometheus.client.MetricFamily" {
-		reader := bufio.NewReader(resp.Body)
-		for {
-			mf := &dto.MetricFamily{}
-			if err = protodelim.UnmarshalFrom(reader, mf); err != nil {
-				if err == io.EOF {
-					break
-				}
-				return
-			}
-			ch <- mf
-		}
-	} else {
-		// We could do further content-type checks here, but the
-		// fallback for now will anyway be the text format
-		// version 0.0.4, so just go for it and see if it works.
-		// Select a metric-name validation scheme explicitly: client_golang would
-		// normally set the global default, but CoreDNS renders exposition via
-		// luxfi/metric and never imports it, so a zero-value parser defaults to
-		// UnsetValidation and panics. UTF-8 is the current Prometheus default.
-		parser := expfmt.NewTextParser(model.UTF8Validation)
-		metricFamilies, err := parser.TextToMetricFamilies(resp.Body)
-		if err != nil {
-			return
-		}
-		for _, mf := range metricFamilies {
-			ch <- mf
-		}
+	// Parse Prometheus text exposition format (protobuf scraping removed).
+	// Select a metric-name validation scheme explicitly: CoreDNS renders exposition
+	// via lux.network/metric and never imports client_golang's global default, so a
+	// zero-value parser defaults to UnsetValidation and panics.
+	parser := expfmt.NewTextParser(model.UTF8Validation)
+	metricFamilies, err := parser.TextToMetricFamilies(resp.Body)
+	if err != nil {
+		return
+	}
+	for _, mf := range metricFamilies {
+		ch <- mf
 	}
 }
 
-const acceptHeader = `application/vnd.google.protobuf;proto=io.prometheus.client.MetricFamily;encoding=delimited;q=0.7,text/plain;version=0.0.4;q=0.3`
+const acceptHeader = `text/plain;version=0.0.4`

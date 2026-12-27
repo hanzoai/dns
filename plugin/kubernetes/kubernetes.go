@@ -199,7 +199,7 @@ func (k *Kubernetes) getClientConfig() (*rest.Config, error) {
 		if err != nil {
 			return nil, err
 		}
-		cc.ContentType = "application/vnd.kubernetes.protobuf"
+		cc.ContentType = "application/json"
 		cc.UserAgent = fmt.Sprintf("%s/%s git_commit:%s (%s/%s/%s)", coremain.CoreName, coremain.CoreVersion, coremain.GitCommit, runtime.GOOS, runtime.GOARCH, runtime.Version())
 		return cc, err
 	}
@@ -226,7 +226,7 @@ func (k *Kubernetes) getClientConfig() (*rest.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	cc.ContentType = "application/vnd.kubernetes.protobuf"
+	cc.ContentType = "application/json"
 	cc.UserAgent = fmt.Sprintf("%s/%s git_commit:%s (%s/%s/%s)", coremain.CoreName, coremain.CoreVersion, coremain.GitCommit, runtime.GOOS, runtime.GOARCH, runtime.Version())
 	return cc, err
 }

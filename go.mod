@@ -16,9 +16,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/route53 v1.62.7
 	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.41.7
 	github.com/coredns/caddy v1.1.4-0.20250930002214-15135a999495
-	github.com/dnstap/golang-dnstap v0.4.0
 	github.com/expr-lang/expr v1.17.8
-	github.com/farsightsec/golang-framestream v0.3.0
 	github.com/go-logr/logr v1.4.4
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/golang-lru/v2 v2.0.7
@@ -39,7 +37,6 @@ require (
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
-	google.golang.org/protobuf v1.36.11
 	hanzo.ai/fabric v0.1.2
 	k8s.io/api v0.35.4
 	k8s.io/apimachinery v0.35.4
@@ -190,6 +187,7 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
+	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/evanphx/json-patch.v4 v4.13.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	k8s.io/kube-openapi v0.0.0-20250910181357-589584f1c912 // indirect
@@ -197,7 +195,7 @@ require (
 	lux.network/accel v1.3.4 // indirect
 	lux.network/crypto v1.20.17 // indirect
 	lux.network/mdns v0.2.2 // indirect
-	lux.network/zap v1.2.13 // indirect
+	lux.network/zap v1.2.15-0.20261227074439-9babd1952550 // indirect
 	nhooyr.io/websocket v1.8.17 // indirect
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect

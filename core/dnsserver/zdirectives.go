@@ -32,7 +32,6 @@ var Directives = []string{
 	"prometheus",
 	"errors",
 	"log",
-	"dnstap",
 	"local",
 	"dns64",
 	"any",

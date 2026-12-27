@@ -13,7 +13,6 @@ import (
 
 	"github.com/hanzoai/dns/plugin"
 	"github.com/hanzoai/dns/plugin/debug"
-	"github.com/hanzoai/dns/plugin/dnstap"
 	"github.com/hanzoai/dns/plugin/metadata"
 	clog "github.com/hanzoai/dns/plugin/pkg/log"
 	proxyPkg "github.com/hanzoai/dns/plugin/pkg/proxy"
@@ -67,8 +66,6 @@ type Forward struct {
 	// the maximum allowed (maxConcurrent)
 	ErrLimitExceeded error
 
-	tapPlugins []*dnstap.Dnstap // when dnstap plugins are loaded, we use to this to send messages out.
-
 	Next plugin.Handler
 }
 
@@ -87,14 +84,6 @@ func (f *Forward) SetProxy(p *proxyPkg.Proxy) {
 // SetProxyOptions setup proxy options
 func (f *Forward) SetProxyOptions(opts proxyPkg.Options) {
 	f.opts = opts
-}
-
-// SetTapPlugin appends one or more dnstap plugins to the tap plugin list.
-func (f *Forward) SetTapPlugin(tapPlugin *dnstap.Dnstap) {
-	f.tapPlugins = append(f.tapPlugins, tapPlugin)
-	if nextPlugin, ok := tapPlugin.Next.(*dnstap.Dnstap); ok {
-		f.SetTapPlugin(nextPlugin)
-	}
 }
 
 // Len returns the number of configured proxies.
@@ -126,7 +115,6 @@ func (f *Forward) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg
 	i := 0
 	list := f.List()
 	deadline := time.Now().Add(defaultTimeout)
-	start := time.Now()
 	connectAttempts := uint32(0)
 
 	for time.Now().Before(deadline) && ctx.Err() == nil && (f.maxConnectAttempts == 0 || connectAttempts < f.maxConnectAttempts) {
@@ -187,10 +175,6 @@ func (f *Forward) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg
 
 		if child != nil {
 			child.Finish()
-		}
-
-		if len(f.tapPlugins) != 0 {
-			toDnstap(ctx, f, proxy.Addr(), state, opts, ret, start)
 		}
 
 		upstreamErr = err
