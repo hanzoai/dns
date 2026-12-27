@@ -98,6 +98,7 @@ func (s *Store) BulkSync(org string, req SyncZoneRequest) (*SyncResponse, error)
 	}
 	zd.records = newRecords
 	zd.zone.UpdatedAt = now
+	s.rebuildIndexLocked()
 
 	return &SyncResponse{
 		Zone:        key,

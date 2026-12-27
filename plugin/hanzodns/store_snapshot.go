@@ -68,6 +68,7 @@ func (s *Store) Import(state snapshotState) {
 		}
 		s.zones[key] = zd
 	}
+	s.rebuildIndexLocked()
 }
 
 // snapshotter persists a Store to a single JSON file. Writes are serialized and

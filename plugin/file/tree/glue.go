@@ -19,25 +19,28 @@ func (t *Tree) Glue(nsrrs []dns.RR, do bool) []dns.RR {
 
 // searchGlue looks up A and AAAA for name.
 func (t *Tree) searchGlue(name string, do bool) []dns.RR {
-	glue := []dns.RR{}
+	elem, found := t.Search(name)
+	if !found {
+		return nil
+	}
 
-	// A
-	if elem, found := t.Search(name); found {
-		glue = append(glue, elem.Type(dns.TypeA)...)
-		if do {
-			sigs := elem.Type(dns.TypeRRSIG)
-			sigs = rrutil.SubTypeSignature(sigs, dns.TypeA)
-			glue = append(glue, sigs...)
+	var glue []dns.RR
+	var sigs []dns.RR
+	if do {
+		sigs = elem.Type(dns.TypeRRSIG)
+	}
+
+	if a := elem.Type(dns.TypeA); len(a) > 0 {
+		glue = append(glue, a...)
+		if len(sigs) > 0 {
+			glue = append(glue, rrutil.SubTypeSignature(sigs, dns.TypeA)...)
 		}
 	}
 
-	// AAAA
-	if elem, found := t.Search(name); found {
-		glue = append(glue, elem.Type(dns.TypeAAAA)...)
-		if do {
-			sigs := elem.Type(dns.TypeRRSIG)
-			sigs = rrutil.SubTypeSignature(sigs, dns.TypeAAAA)
-			glue = append(glue, sigs...)
+	if aaaa := elem.Type(dns.TypeAAAA); len(aaaa) > 0 {
+		glue = append(glue, aaaa...)
+		if len(sigs) > 0 {
+			glue = append(glue, rrutil.SubTypeSignature(sigs, dns.TypeAAAA)...)
 		}
 	}
 	return glue

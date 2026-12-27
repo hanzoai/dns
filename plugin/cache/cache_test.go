@@ -2,7 +2,9 @@ package cache
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
+	"hash/fnv"
 	"testing"
 	"time"
 
@@ -1064,5 +1066,37 @@ func TestServfailDoesNotShadowPositiveCache(t *testing.T) {
 	}
 	if got.Rcode != dns.RcodeSuccess {
 		t.Fatalf("expected positive cache entry (rcode 0), got rcode %d", got.Rcode)
+	}
+}
+
+func TestHashParity(t *testing.T) {
+	ref := func(qname string, qtype uint16, do, cd bool) uint64 {
+		h := fnv.New64()
+		if do {
+			h.Write([]byte("1"))
+		} else {
+			h.Write([]byte("0"))
+		}
+		if cd {
+			h.Write([]byte("1"))
+		} else {
+			h.Write([]byte("0"))
+		}
+		var b [2]byte
+		binary.BigEndian.PutUint16(b[:], qtype)
+		h.Write(b[:])
+		h.Write([]byte(qname))
+		return h.Sum64()
+	}
+	for _, qname := range []string{".", "example.org.", "api.hanzo.ai.", "svc.prod.zt."} {
+		for _, qtype := range []uint16{dns.TypeA, dns.TypeAAAA, dns.TypeTXT, dns.TypeSRV} {
+			for _, do := range []bool{false, true} {
+				for _, cd := range []bool{false, true} {
+					if got, want := hash(qname, qtype, do, cd), ref(qname, qtype, do, cd); got != want {
+						t.Fatalf("hash(%q,%d,%v,%v) = %d, want %d", qname, qtype, do, cd, got, want)
+					}
+				}
+			}
+		}
 	}
 }

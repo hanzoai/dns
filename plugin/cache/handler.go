@@ -15,15 +15,14 @@ import (
 
 // ServeDNS implements the plugin.Handler interface.
 func (c *Cache) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg) (int, error) {
-	rc := r.Copy() // We potentially modify r, to prevent other plugins from seeing this (r is a pointer), copy r into rc.
-	state := request.Request{W: w, Req: rc}
+	state := request.Request{W: w, Req: r}
 	do := state.Do()
 	cd := r.CheckingDisabled
 	ad := r.AuthenticatedData
 
 	zone := plugin.Zones(c.Zones).Matches(state.Name())
 	if zone == "" {
-		return plugin.NextOrFailure(c.Name(), c.Next, ctx, w, rc)
+		return plugin.NextOrFailure(c.Name(), c.Next, ctx, w, r.Copy())
 	}
 
 	now := c.now().UTC()
@@ -36,6 +35,8 @@ func (c *Cache) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg) 
 
 	i := c.getIfNotStale(now, state, server)
 	if i == nil {
+		// Copy r before passing downstream since downstream plugins may mutate it.
+		state.Req = r.Copy()
 		crr := &ResponseWriter{ResponseWriter: w, Cache: c, state: state, server: server, do: do, ad: ad, cd: cd,
 			nexcept: c.nexcept, pexcept: c.pexcept, wildcardFunc: wildcardFunc(ctx)}
 		return c.doRefresh(ctx, state, crr)
@@ -44,6 +45,7 @@ func (c *Cache) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg) 
 	if ttl < 0 {
 		// serve stale behavior
 		if c.verifyStale {
+			state.Req = r.Copy()
 			crr := &ResponseWriter{ResponseWriter: w, Cache: c, state: state, server: server, do: do, cd: cd}
 			if c.verifyStaleTimeout > 0 {
 				// Background verify: cache the response but do not write to the wire.
@@ -64,11 +66,11 @@ func (c *Cache) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg) 
 		// Adjust the time to get a 0 TTL in the reply built from a stale item.
 		now = now.Add(time.Duration(ttl) * time.Second)
 		if !c.verifyStale {
-			c.tryPrefetch(ctx, i, server, rc, do, cd, now)
+			c.tryPrefetch(ctx, i, server, r, do, cd, now)
 		}
-		servedStale.WithLabelValues(server, c.zonesMetricLabel, c.viewMetricLabel).Inc()
-	} else if c.shouldPrefetch(i, now) {
-		c.tryPrefetch(ctx, i, server, rc, do, cd, now)
+		c.metricsFor(server).servedStale.Inc()
+	} else if c.shouldPrefetch(i, now, ttl) {
+		c.tryPrefetch(ctx, i, server, r, do, cd, now)
 	}
 
 	if i.wildcard != "" {
@@ -105,7 +107,7 @@ func (c *Cache) tryPrefetch(ctx context.Context, i *item, server string, req *dn
 	if !i.refreshing.CompareAndSwap(false, true) {
 		return
 	}
-	cw := newPrefetchResponseWriter(server, req, do, cd, c)
+	cw := newPrefetchResponseWriter(server, req.Copy(), do, cd, c)
 	go func() {
 		defer i.refreshing.Store(false)
 		c.doPrefetch(ctx, cw, i, now)
@@ -115,7 +117,7 @@ func (c *Cache) tryPrefetch(ctx context.Context, i *item, server string, req *dn
 func (c *Cache) doPrefetch(ctx context.Context, cw *ResponseWriter, i *item, now time.Time) {
 	// Use a fresh metadata map to avoid concurrent writes to the original request's metadata.
 	ctx = metadata.ContextWithMetadata(ctx)
-	cachePrefetches.WithLabelValues(cw.server, c.zonesMetricLabel, c.viewMetricLabel).Inc()
+	c.metricsFor(cw.server).prefetches.Inc()
 	c.doRefresh(ctx, cw.state, cw)
 
 	// When prefetching we loose the item i, and with it the frequency
@@ -172,13 +174,13 @@ func (c *Cache) verifyWithTimeout(ctx context.Context, state request.Request, w 
 	}
 }
 
-func (c *Cache) shouldPrefetch(i *item, now time.Time) bool {
+func (c *Cache) shouldPrefetch(i *item, now time.Time, ttl int) bool {
 	if c.prefetch <= 0 {
 		return false
 	}
-	i.Update(c.duration, now)
+	hits := i.Update(c.duration, now)
 	threshold := int(math.Ceil(float64(c.percentage) / 100 * float64(i.origTTL)))
-	return i.Hits() >= c.prefetch && i.ttl(now) <= threshold
+	return hits >= c.prefetch && ttl <= threshold
 }
 
 // Name implements the Handler interface.
@@ -187,7 +189,8 @@ func (c *Cache) Name() string { return "cache" }
 // getIfNotStale returns an item if it exists in the cache and has not expired.
 func (c *Cache) getIfNotStale(now time.Time, state request.Request, server string) *item {
 	k := hash(state.Name(), state.QType(), state.Do(), state.Req.CheckingDisabled)
-	cacheRequests.WithLabelValues(server, c.zonesMetricLabel, c.viewMetricLabel).Inc()
+	sm := c.metricsFor(server)
+	sm.requests.Inc()
 
 	if i, ok := c.ncache.Get(k); ok {
 		ttl := i.ttl(now)
@@ -198,23 +201,23 @@ func (c *Cache) getIfNotStale(now time.Time, state request.Request, server strin
 				if p, pok := c.pcache.Get(k); pok {
 					pttl := p.ttl(now)
 					if p.matches(state) && (pttl > 0 || (c.staleUpTo > 0 && -pttl < int(c.staleUpTo.Seconds()))) {
-						cacheHits.WithLabelValues(server, Success, c.zonesMetricLabel, c.viewMetricLabel).Inc()
+						sm.hitsSuccess.Inc()
 						return p
 					}
 				}
 			}
-			cacheHits.WithLabelValues(server, Denial, c.zonesMetricLabel, c.viewMetricLabel).Inc()
+			sm.hitsDenial.Inc()
 			return i
 		}
 	}
 	if i, ok := c.pcache.Get(k); ok {
 		ttl := i.ttl(now)
 		if i.matches(state) && (ttl > 0 || (c.staleUpTo > 0 && -ttl < int(c.staleUpTo.Seconds()))) {
-			cacheHits.WithLabelValues(server, Success, c.zonesMetricLabel, c.viewMetricLabel).Inc()
+			sm.hitsSuccess.Inc()
 			return i
 		}
 	}
-	cacheMisses.WithLabelValues(server, c.zonesMetricLabel, c.viewMetricLabel).Inc()
+	sm.misses.Inc()
 	return nil
 }
 

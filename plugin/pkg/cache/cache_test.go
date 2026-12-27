@@ -48,8 +48,8 @@ func TestCacheSharding(t *testing.T) {
 	for i := range shardSize * 2 {
 		c.Add(uint64(i), 1)
 	}
-	for i, s := range c.shards {
-		if s.Len() == 0 {
+	for i := range c.shards {
+		if c.shards[i].Len() == 0 {
 			t.Errorf("Failed to populate shard: %d", i)
 		}
 	}

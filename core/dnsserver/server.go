@@ -47,6 +47,9 @@ type Server struct {
 	m      sync.Mutex     // protects the servers
 
 	zones        map[string][]*Config // zones keyed by their address
+	rootZone     []*Config            // cached zones["."]
+	onlyRoot     bool                 // true when "." is the sole configured zone
+	baseCtx      context.Context      // immutable base context with Key{} and LoopKey{}
 	graceTimeout time.Duration        // the maximum duration of a graceful shutdown
 	trace        trace.Trace          // the trace plugin for the server
 	debug        bool                 // disable recover()
@@ -145,6 +148,11 @@ func NewServer(addr string, group []*Config) (*Server, error) {
 		log.D.Clear()
 	}
 
+	s.rootZone = s.zones["."]
+	s.onlyRoot = len(s.zones) == 1 && len(s.rootZone) > 0
+	baseCtx := context.WithValue(context.Background(), Key{}, s)
+	s.baseCtx = context.WithValue(baseCtx, LoopKey{}, 0)
+
 	return s, nil
 }
 
@@ -166,9 +174,7 @@ func (s *Server) Serve(l net.Listener) error {
 			return s.IdleTimeout
 		},
 		Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
-			ctx := context.WithValue(context.Background(), Key{}, s)
-			ctx = context.WithValue(ctx, LoopKey{}, 0)
-			s.ServeDNS(ctx, w, r)
+			s.ServeDNS(s.baseCtx, w, r)
 		})}
 
 	s.m.Unlock()
@@ -181,9 +187,7 @@ func (s *Server) Serve(l net.Listener) error {
 func (s *Server) ServePacket(p net.PacketConn) error {
 	s.m.Lock()
 	s.server[udp] = &dns.Server{PacketConn: p, Net: "udp", Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
-		ctx := context.WithValue(context.Background(), Key{}, s)
-		ctx = context.WithValue(ctx, LoopKey{}, 0)
-		s.ServeDNS(ctx, w, r)
+		s.ServeDNS(s.baseCtx, w, r)
 	}), TsigSecret: s.tsigSecret}
 	s.m.Unlock()
 
@@ -293,7 +297,30 @@ func (s *Server) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg)
 	// Wrap the response writer in a ScrubWriter so we automatically make the reply fit in the client's buffer.
 	w = request.NewScrubWriter(r, w)
 
-	q := strings.ToLower(r.Question[0].Name)
+	if s.onlyRoot {
+		for _, h := range s.rootZone {
+			if h.pluginChain == nil {
+				continue
+			}
+			if h.metaCollector != nil {
+				ctx = h.metaCollector.Collect(ctx, request.Request{Req: r, W: w})
+			}
+			if len(h.FilterFuncs) == 0 || passAllFilterFuncs(ctx, h.FilterFuncs, &request.Request{Req: r, W: w}) {
+				if h.ViewName != "" {
+					ctx = context.WithValue(ctx, ViewKey{}, h.ViewName)
+				}
+				rcode, _ := h.pluginChain.ServeDNS(ctx, w, r)
+				if !plugin.ClientWrite(rcode) {
+					errorFunc(s.Addr, w, r, rcode)
+				}
+				return
+			}
+		}
+		errorAndMetricsFunc(s.Addr, w, r, dns.RcodeRefused)
+		return
+	}
+
+	q := lowerASCII(r.Question[0].Name)
 	var (
 		off       int
 		end       bool
@@ -314,7 +341,7 @@ func (s *Server) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg)
 				}
 
 				// If all filter funcs pass, use this config.
-				if passAllFilterFuncs(ctx, h.FilterFuncs, &request.Request{Req: r, W: w}) {
+				if len(h.FilterFuncs) == 0 || passAllFilterFuncs(ctx, h.FilterFuncs, &request.Request{Req: r, W: w}) {
 					if h.ViewName != "" {
 						// if there was a view defined for this Config, set the view name in the context
 						ctx = context.WithValue(ctx, ViewKey{}, h.ViewName)
@@ -351,8 +378,8 @@ func (s *Server) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg)
 	}
 
 	// Wildcard match, if we have found nothing try the root zone as a last resort.
-	if z, ok := s.zones["."]; ok {
-		for _, h := range z {
+	if len(s.rootZone) > 0 {
+		for _, h := range s.rootZone {
 			if h.pluginChain == nil {
 				continue
 			}
@@ -363,7 +390,7 @@ func (s *Server) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg)
 			}
 
 			// If all filter funcs pass, use this config.
-			if passAllFilterFuncs(ctx, h.FilterFuncs, &request.Request{Req: r, W: w}) {
+			if len(h.FilterFuncs) == 0 || passAllFilterFuncs(ctx, h.FilterFuncs, &request.Request{Req: r, W: w}) {
 				if h.ViewName != "" {
 					// if there was a view defined for this Config, set the view name in the context
 					ctx = context.WithValue(ctx, ViewKey{}, h.ViewName)
@@ -379,6 +406,34 @@ func (s *Server) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg)
 
 	// Still here? Error out with REFUSED.
 	errorAndMetricsFunc(s.Addr, w, r, dns.RcodeRefused)
+}
+
+func lowerASCII(s string) string {
+	hasUpper := false
+	for i := range len(s) {
+		c := s[i]
+		if c >= 0x80 {
+			return strings.ToLower(s)
+		}
+		if c >= 'A' && c <= 'Z' {
+			hasUpper = true
+		}
+	}
+	if !hasUpper {
+		return s
+	}
+	if len(s) <= 256 {
+		var buf [256]byte
+		for i := range len(s) {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			buf[i] = c
+		}
+		return string(buf[:len(s)])
+	}
+	return strings.ToLower(s)
 }
 
 // passAllFilterFuncs returns true if all filter funcs evaluate to true for the given request

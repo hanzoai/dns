@@ -122,6 +122,19 @@ func TestLess_ConcurrentNameAccess(t *testing.T) {
 }
 
 func BenchmarkLess(b *testing.B) {
+	doDDD := func(b []byte) {
+		lb := len(b)
+		for i := 0; i < lb; i++ {
+			if i+3 < lb && b[i] == '\\' && isDigit(b[i+1]) && isDigit(b[i+2]) && isDigit(b[i+3]) {
+				b[i] = (b[i+1]-'0')*100 + (b[i+2]-'0')*10 + (b[i+3] - '0')
+				for j := i + 1; j < lb-3; j++ {
+					b[j] = b[j+3]
+				}
+				lb -= 3
+			}
+		}
+	}
+
 	// The original less function, serving as the benchmark test baseline.
 	less0 := func(a, b string) int {
 		i := 1

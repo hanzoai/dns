@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/coredns/caddy"
 	"github.com/hanzoai/dns/plugin/pkg/reuseport"
@@ -230,27 +231,34 @@ func (s *ServerZAP) Serve(l net.Listener) error {
 			_ = nc.Close()
 			return nil
 		}
+		var pqVerified atomic.Bool
 		conn := zaptransport.NewCallConn(tracked, func(call rpc.Call) (uint32, []byte) {
-			return s.handleCall(nc, localAddr, remoteAddr, call)
+			return s.handleCall(nc, localAddr, remoteAddr, &pqVerified, call)
 		})
 		s.conns[tracked] = conn
 		s.connMu.Unlock()
 	}
 }
 
-func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, call rpc.Call) (uint32, []byte) {
-	// Defense-in-depth Pure-PQ verification on every accepted connection.
-	tc, ok := nc.(*tls.Conn)
-	if !ok {
-		return rpc.StatusUnauthorized, nil
-	}
-	st := tc.ConnectionState()
-	if !st.HandshakeComplete || st.Version != tls.VersionTLS13 || st.CurveID != tls.MLKEM1024 {
-		return rpc.StatusUnauthorized, nil
-	}
-	if s.tlsConfig.ClientAuth >= tls.RequireAnyClientCert {
-		if err := zaptransport.VerifyPurePQTLSState(&st); err != nil {
+func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, pqVerified *atomic.Bool, call rpc.Call) (uint32, []byte) {
+	// Defense-in-depth Pure-PQ verification once per accepted TLS 1.3 connection
+	// (TLS 1.3 forbids renegotiation, so peer auth and KEM never change).
+	if pqVerified == nil || !pqVerified.Load() {
+		tc, ok := nc.(*tls.Conn)
+		if !ok {
 			return rpc.StatusUnauthorized, nil
+		}
+		st := tc.ConnectionState()
+		if !st.HandshakeComplete || st.Version != tls.VersionTLS13 || st.CurveID != tls.MLKEM1024 {
+			return rpc.StatusUnauthorized, nil
+		}
+		if s.tlsConfig.ClientAuth >= tls.RequireAnyClientCert {
+			if err := zaptransport.VerifyPurePQTLSState(&st); err != nil {
+				return rpc.StatusUnauthorized, nil
+			}
+		}
+		if pqVerified != nil {
+			pqVerified.Store(true)
 		}
 	}
 
@@ -290,9 +298,7 @@ func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, call
 		}
 	}
 
-	ctx := context.WithValue(context.Background(), Key{}, s.Server)
-	ctx = context.WithValue(ctx, LoopKey{}, 0)
-	s.ServeDNS(ctx, w, msg)
+	s.ServeDNS(s.baseCtx, w, msg)
 
 	if w.Msg == nil {
 		return rpc.StatusInternal, nil

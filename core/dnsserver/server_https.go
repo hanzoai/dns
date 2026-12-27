@@ -7,7 +7,9 @@ import (
 	stdlog "log"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/coredns/caddy"
@@ -184,6 +186,13 @@ func (s *ServerHTTPS) localAddr(r *http.Request) net.Addr {
 	return s.listenAddr
 }
 
+var dohPackBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 0, 512)
+		return &b
+	},
+}
+
 // ServeHTTP is the handler that gets the HTTP request and converts to the dns format, calls the plugin
 // chain, converts it back and write it to the client.
 func (s *ServerHTTPS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -201,11 +210,17 @@ func (s *ServerHTTPS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Create a DoHWriter with the correct addresses in it.
-	h, p, _ := net.SplitHostPort(r.RemoteAddr)
-	port, _ := strconv.Atoi(p)
+	var raddr *net.TCPAddr
+	if ap, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+		raddr = net.TCPAddrFromAddrPort(ap)
+	} else {
+		h, p, _ := net.SplitHostPort(r.RemoteAddr)
+		port, _ := strconv.Atoi(p)
+		raddr = &net.TCPAddr{IP: net.ParseIP(h), Port: port}
+	}
 	dw := &DoHWriter{
 		laddr:   s.localAddr(r),
-		raddr:   &net.TCPAddr{IP: net.ParseIP(h), Port: port},
+		raddr:   raddr,
 		request: r,
 	}
 
@@ -239,18 +254,24 @@ func (s *ServerHTTPS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	buf, _ := dw.Msg.Pack()
+	bp := dohPackBufPool.Get().(*[]byte)
+	buf, _ := dw.Msg.PackBuffer((*bp)[:cap(*bp)])
 
 	mt, _ := response.Typify(dw.Msg, time.Now().UTC())
 	age := dnsutil.MinimalTTL(dw.Msg, mt)
 
-	w.Header().Set("Content-Type", doh.MimeType)
-	w.Header().Set("Cache-Control", fmt.Sprintf("max-age=%d", uint32(age.Seconds())))
-	w.Header().Set("Content-Length", strconv.Itoa(len(buf)))
+	hdr := w.Header()
+	hdr.Set("Content-Type", doh.MimeType)
+	hdr.Set("Cache-Control", "max-age="+strconv.FormatUint(uint64(uint32(age.Seconds())), 10))
+	hdr.Set("Content-Length", strconv.Itoa(len(buf)))
 	w.WriteHeader(http.StatusOK)
 	s.countResponse(http.StatusOK)
 
 	w.Write(buf)
+	if cap(buf) <= 4096 {
+		*bp = buf[:0]
+		dohPackBufPool.Put(bp)
+	}
 }
 
 func (s *ServerHTTPS) countResponse(status int) {

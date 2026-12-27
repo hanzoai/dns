@@ -25,11 +25,8 @@ type Zones []string
 func (z Zones) Matches(qname string) string {
 	zone := ""
 	for _, zname := range z {
-		if dns.IsSubDomain(zname, qname) {
-			// We want the *longest* matching zone, otherwise we may end up in a parent
-			if len(zname) > len(zone) {
-				zone = zname
-			}
+		if len(zname) > len(zone) && isSubDomain(zname, qname) {
+			zone = zname
 		}
 	}
 	return zone
@@ -49,14 +46,104 @@ type Name string
 // Matches checks to see if other is a subdomain (or the same domain) of n.
 // This method assures that names can be easily and consistently matched.
 func (n Name) Matches(child string) bool {
-	if dns.Name(n) == dns.Name(child) {
+	if string(n) == child {
 		return true
 	}
-	return dns.IsSubDomain(string(n), child)
+	return isSubDomain(string(n), child)
 }
 
 // Normalize lowercases and makes n fully qualified.
-func (n Name) Normalize() string { return strings.ToLower(dns.Fqdn(string(n))) }
+func (n Name) Normalize() string {
+	s := string(n)
+	if s == "" {
+		return "."
+	}
+	isFQDN := s[len(s)-1] == '.' && (len(s) == 1 || s[len(s)-2] != '\\')
+	if !isFQDN && s[len(s)-1] == '.' {
+		isFQDN = dns.IsFqdn(s)
+	}
+	hasUpper := false
+	for i := range len(s) {
+		c := s[i]
+		if c >= 0x80 {
+			return strings.ToLower(dns.Fqdn(s))
+		}
+		if c >= 'A' && c <= 'Z' {
+			hasUpper = true
+		}
+	}
+	if !hasUpper {
+		if isFQDN {
+			return s
+		}
+		return s + "."
+	}
+	if len(s) < 256 {
+		var buf [256]byte
+		for i := range len(s) {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			buf[i] = c
+		}
+		if isFQDN {
+			return string(buf[:len(s)])
+		}
+		buf[len(s)] = '.'
+		return string(buf[:len(s)+1])
+	}
+	return strings.ToLower(dns.Fqdn(s))
+}
+
+// isSubDomain reports whether child is equal to or a subdomain of parent,
+// matching dns.IsSubDomain semantics without allocating label index slices.
+func isSubDomain(parent, child string) bool {
+	if parent == "." {
+		return true
+	}
+	if child == "." {
+		return false
+	}
+	lp, lc := len(parent), len(child)
+	if lp == 0 {
+		return lc == 0
+	}
+	if lc < lp {
+		return false
+	}
+	if lc > lp {
+		dot := lc - lp - 1
+		if child[dot] != '.' {
+			return false
+		}
+		bs := 0
+		for j := dot - 1; j >= 0 && child[j] == '\\'; j-- {
+			bs++
+		}
+		if bs&1 == 1 {
+			return false
+		}
+	}
+	off := lc - lp
+	for i := lp - 1; i >= 0; i-- {
+		a := parent[i]
+		b := child[off+i]
+		if a == b {
+			continue
+		}
+		if a >= 'A' && a <= 'Z' {
+			a |= 'a' - 'A'
+		}
+		if b >= 'A' && b <= 'Z' {
+			b |= 'a' - 'A'
+		}
+		if a != b {
+			return false
+		}
+	}
+	return true
+}
 
 type (
 	// Host represents a host from the Corefile, may contain port.

@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/miekg/dns"
 )
 
 // RecordType enumerates supported DNS record types.
@@ -73,10 +75,28 @@ type Store struct {
 	mu    sync.RWMutex
 	zones map[string]*zoneData // keyed by normalized zone name (e.g. "example.com.")
 
+	// Immutable read-only lookup index rebuilt atomically on every mutation
+	// so DNS query hot paths execute lock-free in O(1) without parsing RRs.
+	index atomic.Pointer[storeIndex]
+
 	// onChange, if set, is invoked (without the lock held) after any mutation so
 	// a snapshot can be persisted. Wired by the snapshot layer; nil in tests.
 	onChange func()
 }
+
+type lookupKey struct {
+	fqdn  string
+	qtype uint16
+}
+
+type storeIndex struct {
+	zones     map[string]struct{}
+	zoneNames []string
+	byKey     map[lookupKey][]Record
+	rrsByKey  map[lookupKey][]dns.RR
+}
+
+var emptyStoreIndex = &storeIndex{}
 
 type zoneData struct {
 	zone    Zone
@@ -85,9 +105,62 @@ type zoneData struct {
 
 // NewStore creates an empty Store.
 func NewStore() *Store {
-	return &Store{
+	s := &Store{
 		zones: make(map[string]*zoneData),
 	}
+	s.index.Store(emptyStoreIndex)
+	return s
+}
+
+func (s *Store) loadIndex() *storeIndex {
+	if idx := s.index.Load(); idx != nil {
+		return idx
+	}
+	return emptyStoreIndex
+}
+
+// rebuildIndexLocked publishes a fresh immutable read index. Caller must hold s.mu.Lock().
+func (s *Store) rebuildIndexLocked() {
+	if len(s.zones) == 0 {
+		s.index.Store(emptyStoreIndex)
+		return
+	}
+	zones := make(map[string]struct{}, len(s.zones))
+	zoneNames := make([]string, 0, len(s.zones))
+	totalRecords := 0
+	for name, zd := range s.zones {
+		zones[name] = struct{}{}
+		zoneNames = append(zoneNames, name)
+		totalRecords += len(zd.records)
+	}
+	byKey := make(map[lookupKey][]Record, totalRecords)
+	rrsByKey := make(map[lookupKey][]dns.RR, totalRecords)
+	for zoneName, zd := range s.zones {
+		for _, r := range zd.records {
+			fqdn := strings.ToLower(s.fqdn(r.Name, zoneName))
+			if !strings.HasSuffix(fqdn, zoneName) {
+				continue
+			}
+			qt := stringToQType(string(r.Type))
+			if qt == 0 {
+				continue
+			}
+			k := lookupKey{fqdn: fqdn, qtype: qt}
+			rec := *r
+			byKey[k] = append(byKey[k], rec)
+			if rr := toRR(rec, fqdn); rr != nil {
+				rrsByKey[k] = append(rrsByKey[k], rr)
+			} else if _, exists := rrsByKey[k]; !exists {
+				rrsByKey[k] = nil
+			}
+		}
+	}
+	s.index.Store(&storeIndex{
+		zones:     zones,
+		zoneNames: zoneNames,
+		byKey:     byKey,
+		rrsByKey:  rrsByKey,
+	})
 }
 
 // notify invokes the change hook (if any) so the durable snapshot is rewritten.
@@ -180,6 +253,7 @@ func (s *Store) CreateZone(org, name, provider string) (*Zone, error) {
 		zone:    z,
 		records: make(map[string]*Record),
 	}
+	s.rebuildIndexLocked()
 	s.mu.Unlock()
 	s.notify()
 	return &z, nil
@@ -219,6 +293,7 @@ func (s *Store) DeleteZone(org, name string) error {
 		return fmt.Errorf("zone %q not found", key)
 	}
 	delete(s.zones, key)
+	s.rebuildIndexLocked()
 	changed = true
 	return nil
 }
@@ -298,6 +373,7 @@ func (s *Store) CreateRecord(org, zone string, name string, rtype RecordType, tt
 	zd.records[r.ID] = r
 
 	zd.zone.UpdatedAt = now
+	s.rebuildIndexLocked()
 	changed = true
 
 	cp := *r
@@ -349,6 +425,7 @@ func (s *Store) PutMirror(org, zone string, rec ProviderRecord) error {
 		UpdatedAt: now,
 	}
 	zd.zone.UpdatedAt = now
+	s.rebuildIndexLocked()
 	changed = true
 	return nil
 }
@@ -371,6 +448,7 @@ func (s *Store) DropMirror(org, zone, id string) {
 	if _, ok := zd.records[id]; ok {
 		delete(zd.records, id)
 		zd.zone.UpdatedAt = time.Now().UTC()
+		s.rebuildIndexLocked()
 		changed = true
 	}
 }
@@ -421,6 +499,7 @@ func (s *Store) UpdateRecord(org, zone, id string, patch RecordPatch) (*Record, 
 	}
 	r.UpdatedAt = time.Now().UTC()
 	zd.zone.UpdatedAt = r.UpdatedAt
+	s.rebuildIndexLocked()
 	changed = true
 
 	cp := *r
@@ -449,6 +528,7 @@ func (s *Store) DeleteRecord(org, zone, id string) error {
 	}
 	delete(zd.records, id)
 	zd.zone.UpdatedAt = time.Now().UTC()
+	s.rebuildIndexLocked()
 	changed = true
 	return nil
 }
@@ -466,36 +546,86 @@ type RecordPatch struct {
 // Lookup returns all records matching the given FQDN and record type string.
 // Used by the DNS handler to serve queries from the store.
 func (s *Store) Lookup(qname string, qtype string) []Record {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	qname = strings.ToLower(qname)
-
-	var matches []Record
-	for zoneName, zd := range s.zones {
-		if !strings.HasSuffix(qname, zoneName) {
-			continue
-		}
-		for _, r := range zd.records {
-			fqdn := s.fqdn(r.Name, zoneName)
-			if strings.ToLower(fqdn) == qname && string(r.Type) == qtype {
-				matches = append(matches, *r)
-			}
-		}
+	qt := stringToQType(qtype)
+	if qt == 0 {
+		return nil
 	}
-	return matches
+	idx := s.loadIndex()
+	if len(idx.byKey) == 0 {
+		return nil
+	}
+	recs := idx.byKey[lookupKey{fqdn: lowerASCII(qname), qtype: qt}]
+	if len(recs) == 0 {
+		return nil
+	}
+	out := make([]Record, len(recs))
+	copy(out, recs)
+	return out
+}
+
+// lookupRRs performs a lock-free O(1) zone check and pre-compiled RR lookup
+// for a lowercased FQDN qname and DNS qtype.
+func (s *Store) lookupRRs(qname string, qtype uint16) (rrs []dns.RR, found bool, inZone bool) {
+	idx := s.loadIndex()
+	if len(idx.zones) == 0 {
+		return nil, false, false
+	}
+	off := 0
+	for {
+		if _, ok := idx.zones[qname[off:]]; ok {
+			inZone = true
+			break
+		}
+		next, end := dns.NextLabel(qname, off)
+		if end {
+			break
+		}
+		off = next
+	}
+	if !inZone {
+		if _, ok := idx.zones["."]; !ok {
+			return nil, false, false
+		}
+		inZone = true
+	}
+	rrs, found = idx.rrsByKey[lookupKey{fqdn: qname, qtype: qtype}]
+	return rrs, found, true
 }
 
 // ZoneNames returns all zone names the store knows about (FQDNs with trailing dot).
 func (s *Store) ZoneNames() []string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	names := make([]string, 0, len(s.zones))
-	for k := range s.zones {
-		names = append(names, k)
-	}
+	idx := s.loadIndex()
+	names := make([]string, len(idx.zoneNames))
+	copy(names, idx.zoneNames)
 	return names
+}
+
+func lowerASCII(s string) string {
+	hasUpper := false
+	for i := range len(s) {
+		c := s[i]
+		if c >= 0x80 {
+			return strings.ToLower(s)
+		}
+		if c >= 'A' && c <= 'Z' {
+			hasUpper = true
+		}
+	}
+	if !hasUpper {
+		return s
+	}
+	if len(s) <= 256 {
+		var buf [256]byte
+		for i := range len(s) {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			buf[i] = c
+		}
+		return string(buf[:len(s)])
+	}
+	return strings.ToLower(s)
 }
 
 // fqdn converts a record name relative to a zone into an FQDN.

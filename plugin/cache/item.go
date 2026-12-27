@@ -92,21 +92,45 @@ func (i *item) toMsg(m *dns.Msg, now time.Time, do bool, ad bool) *dns.Msg {
 	m1.Rcode = i.Rcode
 
 	ttl := uint32(i.ttl(now)) // #nosec G115 -- ttl is bounded by DNS TTL limits
-	m1.Answer = filterRRSlice(i.Answer, ttl, true)
-	m1.Ns = filterRRSlice(i.Ns, ttl, true)
-	m1.Extra = filterRRSlice(i.Extra, ttl, true)
+	m1.Answer = cloneRRSlice(i.Answer, ttl)
+	m1.Ns = cloneRRSlice(i.Ns, ttl)
+	m1.Extra = cloneRRSlice(i.Extra, ttl)
 
 	return m1
 }
 
 func (i *item) ttl(now time.Time) int {
-	ttl := int(i.origTTL) - int(now.UTC().Sub(i.stored).Seconds())
-	return ttl
+	return int(i.origTTL) - int(now.Sub(i.stored)/time.Second)
 }
 
 func (i *item) matches(state request.Request) bool {
-	if state.QType() == i.QType && strings.EqualFold(state.QName(), i.Name) {
-		return true
+	if state.QType() != i.QType {
+		return false
 	}
-	return false
+	return equalFoldName(state.QName(), i.Name)
+}
+
+func equalFoldName(a, b string) bool {
+	if len(a) != len(b) {
+		return strings.EqualFold(a, b)
+	}
+	for i := range len(a) {
+		ca, cb := a[i], b[i]
+		if ca == cb {
+			continue
+		}
+		if ca >= 0x80 || cb >= 0x80 {
+			return strings.EqualFold(a, b)
+		}
+		if ca >= 'A' && ca <= 'Z' {
+			ca += 'a' - 'A'
+		}
+		if cb >= 'A' && cb <= 'Z' {
+			cb += 'a' - 'A'
+		}
+		if ca != cb {
+			return false
+		}
+	}
+	return true
 }

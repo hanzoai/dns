@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/hanzoai/dns/core/dnsserver"
+	"github.com/hanzoai/dns/plugin"
 	"github.com/hanzoai/dns/plugin/file/rrutil"
 	"github.com/hanzoai/dns/plugin/file/tree"
 	"github.com/hanzoai/dns/plugin/metadata"
@@ -246,7 +247,7 @@ func (z *Zone) Lookup(ctx context.Context, state request.Request, qname string) 
 	// Hacky way to get around empty-non-terminals. If a longer name does exist, but this qname, does not, it
 	// must be an empty-non-terminal. If so, we do the proper NXDOMAIN handling, but set the rcode to be success.
 	if x, found := tr.Next(qname); found {
-		if dns.IsSubDomain(qname, x.Name()) {
+		if plugin.Name(qname).Matches(x.Name()) {
 			rcode = Success
 		}
 	}
@@ -286,12 +287,30 @@ Out:
 // typeFromElem returns the type tp from e and adds signatures (if they exist) and do is true.
 func typeFromElem(elem *tree.Elem, tp uint16, do bool) []dns.RR {
 	rrs := elem.Type(tp)
-	if do {
-		sigs := elem.Type(dns.TypeRRSIG)
-		sigs = rrutil.SubTypeSignature(sigs, tp)
-		rrs = append(rrs, sigs...)
+	if !do {
+		return rrs
 	}
-	return rrs
+	sigs := elem.Type(dns.TypeRRSIG)
+	if len(sigs) == 0 {
+		return rrs
+	}
+	matched := 0
+	for _, s := range sigs {
+		if s.(*dns.RRSIG).TypeCovered == tp {
+			matched++
+		}
+	}
+	if matched == 0 {
+		return rrs
+	}
+	out := make([]dns.RR, len(rrs), len(rrs)+matched)
+	copy(out, rrs)
+	for _, s := range sigs {
+		if s.(*dns.RRSIG).TypeCovered == tp {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func (a Apex) soa(do bool) []dns.RR {
@@ -406,7 +425,7 @@ func (z *Zone) additionalProcessing(answer []dns.RR, do bool) (extra []dns.RR) {
 		case *dns.HTTPS:
 			name = x.Target
 		}
-		if len(name) == 0 || !dns.IsSubDomain(z.origin, name) {
+		if len(name) == 0 || !plugin.Name(z.origin).Matches(name) {
 			continue
 		}
 

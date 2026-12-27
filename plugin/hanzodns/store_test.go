@@ -1,7 +1,12 @@
 package hanzodns
 
 import (
+	"context"
+	"fmt"
 	"testing"
+
+	"github.com/hanzoai/dns/plugin/test"
+	"github.com/miekg/dns"
 )
 
 func TestCreateAndListZones(t *testing.T) {
@@ -159,5 +164,54 @@ func TestZoneNames(t *testing.T) {
 	names := s.ZoneNames()
 	if len(names) != 2 {
 		t.Fatalf("expected 2 zone names, got %d", len(names))
+	}
+}
+
+func newBenchStore(b *testing.B) *Store {
+	b.Helper()
+	s := NewStore()
+	for z := range 20 {
+		zone := fmt.Sprintf("zone%d.hanzo.ai", z)
+		if _, err := s.CreateZone(testOrg, zone, ProviderAuthoritative); err != nil {
+			b.Fatal(err)
+		}
+		for r := range 20 {
+			name := fmt.Sprintf("svc%d", r)
+			ip := fmt.Sprintf("10.0.%d.%d", z, r+1)
+			if _, err := s.CreateRecord(testOrg, zone, name, TypeA, 300, ip, 0, false); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+	return s
+}
+
+func BenchmarkStoreLookup(b *testing.B) {
+	s := newBenchStore(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		recs := s.Lookup("svc15.zone10.hanzo.ai.", "A")
+		if len(recs) != 1 {
+			b.Fatalf("expected 1 record, got %d", len(recs))
+		}
+	}
+}
+
+func BenchmarkHanzoDNSServeDNS(b *testing.B) {
+	s := newBenchStore(b)
+	h := &HanzoDNS{Store: s}
+	ctx := context.Background()
+	w := &test.ResponseWriter{}
+	m := new(dns.Msg)
+	m.SetQuestion("svc15.zone10.hanzo.ai.", dns.TypeA)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		rc, err := h.ServeDNS(ctx, w, m)
+		if err != nil || rc != dns.RcodeSuccess {
+			b.Fatalf("unexpected ServeDNS result: rc=%d err=%v", rc, err)
+		}
 	}
 }

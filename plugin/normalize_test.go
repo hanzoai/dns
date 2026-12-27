@@ -4,6 +4,8 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+
+	"github.com/miekg/dns"
 )
 
 func TestZoneMatches(t *testing.T) {
@@ -198,5 +200,60 @@ func TestOriginsFromArgsOrServerBlock(t *testing.T) {
 				t.Fatalf("%s: expected %q, got %q", tt.name, tt.expected, got)
 			}
 		})
+	}
+}
+
+func BenchmarkZonesMatches(b *testing.B) {
+	zones := Zones([]string{"hanzo.ai.", "zt.", "svc.cluster.local.", "example.org.", "."})
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		if z := zones.Matches("api.prod.hanzo.ai."); z != "hanzo.ai." {
+			b.Fatalf("unexpected zone %q", z)
+		}
+	}
+}
+
+func BenchmarkNameMatches(b *testing.B) {
+	parent := Name("hanzo.ai.")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		if !parent.Matches("api.prod.hanzo.ai.") {
+			b.Fatal("expected match")
+		}
+	}
+}
+
+func TestIsSubDomainParity(t *testing.T) {
+	cases := [][2]string{
+		{".", "."},
+		{".", "example.com."},
+		{".", ""},
+		{"example.com.", "."},
+		{"example.com.", "example.com."},
+		{"example.com.", "EXAMPLE.COM."},
+		{"EXAMPLE.COM.", "sub.example.com."},
+		{"example.com.", "notexample.com."},
+		{"example.com.", "example.com"},
+		{"example.com", "example.com."},
+		{"com", "example.com"},
+		{"a.com.", `x\.a.com.`},
+		{"a.com.", `x\\.a.com.`},
+		{"a.com.", `x\\\.a.com.`},
+		{`a\.b.com.`, `sub.a\.b.com.`},
+		{`a\.b.com.`, `a\.b.com.`},
+		{".example.com.", "x.example.com."},
+		{".example.com.", "x..example.com."},
+		{"", ""},
+		{"", "a."},
+		{"a.", ""},
+	}
+	for _, tc := range cases {
+		want := dns.IsSubDomain(tc[0], tc[1])
+		got := isSubDomain(tc[0], tc[1])
+		if got != want {
+			t.Errorf("isSubDomain(%q, %q) = %v, want %v (dns.IsSubDomain)", tc[0], tc[1], got, want)
+		}
 	}
 }

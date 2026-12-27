@@ -2,9 +2,9 @@
 package cache
 
 import (
-	"encoding/binary"
-	"hash/fnv"
 	"net"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hanzoai/dns/plugin"
@@ -14,7 +14,25 @@ import (
 	"github.com/hanzoai/dns/request"
 
 	"github.com/miekg/dns"
+	metric "lux.network/metric"
 )
+
+type serverMetrics struct {
+	server           string
+	zones            string
+	view             string
+	requests         metric.Counter
+	hitsSuccess      metric.Counter
+	hitsDenial       metric.Counter
+	misses           metric.Counter
+	servedStale      metric.Counter
+	prefetches       metric.Counter
+	drops            metric.Counter
+	evictionsSuccess metric.Counter
+	evictionsDenial  metric.Counter
+	sizeSuccess      metric.Gauge
+	sizeDenial       metric.Gauge
+}
 
 // Cache is a plugin that looks up responses in a cache and caches replies.
 // It has a success and a denial of existence cache.
@@ -24,6 +42,9 @@ type Cache struct {
 
 	zonesMetricLabel string
 	viewMetricLabel  string
+
+	fastMetrics atomic.Pointer[serverMetrics]
+	metricsMap  sync.Map // map[string]*serverMetrics keyed by server+"\x00"+zones+"\x00"+view
 
 	ncache  *cache.Cache[*item]
 	ncap    int
@@ -94,29 +115,69 @@ func key(qname string, m *dns.Msg, t response.Type, do, cd bool) (bool, uint64) 
 	return true, hash(qname, m.Question[0].Qtype, do, cd)
 }
 
-var one = []byte("1")
-var zero = []byte("0")
+func (c *Cache) metricsFor(server string) *serverMetrics {
+	z, v := c.zonesMetricLabel, c.viewMetricLabel
+	if sm := c.fastMetrics.Load(); sm != nil && sm.server == server && sm.zones == z && sm.view == v {
+		return sm
+	}
+	key := server + "\x00" + z + "\x00" + v
+	if val, ok := c.metricsMap.Load(key); ok {
+		return val.(*serverMetrics)
+	}
+	sm := &serverMetrics{
+		server:           server,
+		zones:            z,
+		view:             v,
+		requests:         cacheRequests.WithLabelValues(server, z, v),
+		hitsSuccess:      cacheHits.WithLabelValues(server, Success, z, v),
+		hitsDenial:       cacheHits.WithLabelValues(server, Denial, z, v),
+		misses:           cacheMisses.WithLabelValues(server, z, v),
+		servedStale:      servedStale.WithLabelValues(server, z, v),
+		prefetches:       cachePrefetches.WithLabelValues(server, z, v),
+		drops:            cacheDrops.WithLabelValues(server, z, v),
+		evictionsSuccess: evictions.WithLabelValues(server, Success, z, v),
+		evictionsDenial:  evictions.WithLabelValues(server, Denial, z, v),
+		sizeSuccess:      cacheSize.WithLabelValues(server, Success, z, v),
+		sizeDenial:       cacheSize.WithLabelValues(server, Denial, z, v),
+	}
+	actual, _ := c.metricsMap.LoadOrStore(key, sm)
+	resolved := actual.(*serverMetrics)
+	c.fastMetrics.CompareAndSwap(nil, resolved)
+	return resolved
+}
+
+const (
+	fnvOffset64 = 14695981039346656037
+	fnvPrime64  = 1099511628211
+)
 
 func hash(qname string, qtype uint16, do, cd bool) uint64 {
-	h := fnv.New64()
+	h := uint64(fnvOffset64)
 
+	h *= fnvPrime64
 	if do {
-		h.Write(one)
+		h ^= '1'
 	} else {
-		h.Write(zero)
+		h ^= '0'
 	}
 
+	h *= fnvPrime64
 	if cd {
-		h.Write(one)
+		h ^= '1'
 	} else {
-		h.Write(zero)
+		h ^= '0'
 	}
 
-	var qtypeBytes [2]byte
-	binary.BigEndian.PutUint16(qtypeBytes[:], qtype)
-	h.Write(qtypeBytes[:])
-	h.Write([]byte(qname))
-	return h.Sum64()
+	h *= fnvPrime64
+	h ^= uint64(byte(qtype >> 8))
+	h *= fnvPrime64
+	h ^= uint64(byte(qtype))
+
+	for i := range len(qname) {
+		h *= fnvPrime64
+		h ^= uint64(qname[i])
+	}
+	return h
 }
 
 func computeTTL(msgTTL, minTTL, maxTTL time.Duration) time.Duration {
@@ -245,13 +306,14 @@ func (w *ResponseWriter) WriteMsg(res *dns.Msg) error {
 	}
 
 	if hasKey && duration > 0 {
+		sm := w.metricsFor(w.server)
 		if w.state.Match(res) {
 			w.set(res, key, mt, duration)
-			cacheSize.WithLabelValues(w.server, Success, w.zonesMetricLabel, w.viewMetricLabel).Set(float64(w.pcache.Len()))
-			cacheSize.WithLabelValues(w.server, Denial, w.zonesMetricLabel, w.viewMetricLabel).Set(float64(w.ncache.Len()))
+			sm.sizeSuccess.Set(float64(w.pcache.Len()))
+			sm.sizeDenial.Set(float64(w.ncache.Len()))
 		} else {
 			// Don't log it, but increment counter
-			cacheDrops.WithLabelValues(w.server, w.zonesMetricLabel, w.viewMetricLabel).Inc()
+			sm.drops.Inc()
 		}
 	}
 
@@ -276,7 +338,7 @@ func (w *ResponseWriter) set(m *dns.Msg, key uint64, mt response.Type, duration 
 			i.wildcard = w.wildcardFunc()
 		}
 		if w.pcache.Add(key, i) {
-			evictions.WithLabelValues(w.server, Success, w.zonesMetricLabel, w.viewMetricLabel).Inc()
+			w.metricsFor(w.server).evictionsSuccess.Inc()
 		}
 		// when pre-fetching, remove the negative cache entry if it exists
 		if w.prefetch {
@@ -293,7 +355,7 @@ func (w *ResponseWriter) set(m *dns.Msg, key uint64, mt response.Type, duration 
 			i.wildcard = w.wildcardFunc()
 		}
 		if w.ncache.Add(key, i) {
-			evictions.WithLabelValues(w.server, Denial, w.zonesMetricLabel, w.viewMetricLabel).Inc()
+			w.metricsFor(w.server).evictionsDenial.Inc()
 		}
 
 	case response.OtherError:

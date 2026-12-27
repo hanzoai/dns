@@ -376,3 +376,41 @@ func TestRequestClear(t *testing.T) {
 		t.Errorf("Expected st.port to be cleared after Clear")
 	}
 }
+
+func BenchmarkRequestName(b *testing.B) {
+	m := new(dns.Msg)
+	m.SetQuestion("Api.Prod.Hanzo.AI.", dns.TypeA)
+	w := &test.ResponseWriter{}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		st := Request{W: w, Req: m}
+		_ = st.Name()
+	}
+}
+
+func BenchmarkRequestNameLower(b *testing.B) {
+	m := new(dns.Msg)
+	m.SetQuestion("api.prod.hanzo.ai.", dns.TypeA)
+	w := &test.ResponseWriter{}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		st := Request{W: w, Req: m}
+		_ = st.Name()
+	}
+}
+
+func BenchmarkRequestMatch(b *testing.B) {
+	st := testRequest()
+	reply := new(dns.Msg)
+	reply.Response = true
+	reply.SetQuestion("Example.COM.", dns.TypeA)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		if !st.Match(reply) {
+			b.Fatal("expected match")
+		}
+	}
+}

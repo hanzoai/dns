@@ -3,6 +3,7 @@ package request
 
 import (
 	"net"
+	"strconv"
 	"strings"
 
 	"github.com/hanzoai/dns/plugin/pkg/edns"
@@ -20,8 +21,9 @@ type Request struct {
 
 	// Cache size after first call to Size or Do. If size is zero nothing has been cached yet.
 	// Both Size and Do set these values (and cache them).
-	size uint16 // UDP buffer size, or 64K in case of TCP.
-	do   bool   // DNSSEC OK value
+	size      uint16 // UDP buffer size, or 64K in case of TCP.
+	do        bool   // DNSSEC OK value
+	doChecked bool   // whether do has been inspected from EDNS0
 
 	// Caches
 	family    int8   // transport's family.
@@ -46,13 +48,7 @@ func (r *Request) IP() string {
 		return r.ip
 	}
 
-	ip, _, err := net.SplitHostPort(r.W.RemoteAddr().String())
-	if err != nil {
-		r.ip = r.W.RemoteAddr().String()
-		return r.ip
-	}
-
-	r.ip = ip
+	r.ip = addrIP(r.W.RemoteAddr())
 	return r.ip
 }
 
@@ -62,13 +58,7 @@ func (r *Request) LocalIP() string {
 		return r.localIP
 	}
 
-	ip, _, err := net.SplitHostPort(r.W.LocalAddr().String())
-	if err != nil {
-		r.localIP = r.W.LocalAddr().String()
-		return r.localIP
-	}
-
-	r.localIP = ip
+	r.localIP = addrIP(r.W.LocalAddr())
 	return r.localIP
 }
 
@@ -78,13 +68,7 @@ func (r *Request) Port() string {
 		return r.port
 	}
 
-	_, port, err := net.SplitHostPort(r.W.RemoteAddr().String())
-	if err != nil {
-		r.port = "0"
-		return r.port
-	}
-
-	r.port = port
+	r.port = addrPort(r.W.RemoteAddr())
 	return r.port
 }
 
@@ -94,14 +78,45 @@ func (r *Request) LocalPort() string {
 		return r.localPort
 	}
 
-	_, port, err := net.SplitHostPort(r.W.LocalAddr().String())
-	if err != nil {
-		r.localPort = "0"
-		return r.localPort
-	}
-
-	r.localPort = port
+	r.localPort = addrPort(r.W.LocalAddr())
 	return r.localPort
+}
+
+func addrIP(addr net.Addr) string {
+	switch a := addr.(type) {
+	case *net.UDPAddr:
+		if a != nil && a.IP != nil && a.Zone == "" {
+			return a.IP.String()
+		}
+	case *net.TCPAddr:
+		if a != nil && a.IP != nil && a.Zone == "" {
+			return a.IP.String()
+		}
+	}
+	s := addr.String()
+	ip, _, err := net.SplitHostPort(s)
+	if err != nil {
+		return s
+	}
+	return ip
+}
+
+func addrPort(addr net.Addr) string {
+	switch a := addr.(type) {
+	case *net.UDPAddr:
+		if a != nil {
+			return strconv.Itoa(a.Port)
+		}
+	case *net.TCPAddr:
+		if a != nil {
+			return strconv.Itoa(a.Port)
+		}
+	}
+	_, port, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return "0"
+	}
+	return port
 }
 
 // RemoteAddr returns the net.Addr of the client that sent the current request.
@@ -146,11 +161,14 @@ func (r *Request) Family() int {
 
 // Do returns true if the request has the DO (DNSSEC OK) bit set.
 func (r *Request) Do() bool {
-	if r.size != 0 {
+	if r.doChecked {
 		return r.do
 	}
 
-	r.Size()
+	if o := r.Req.IsEdns0(); o != nil {
+		r.do = o.Do()
+	}
+	r.doChecked = true
 	return r.do
 }
 
@@ -169,6 +187,7 @@ func (r *Request) Size() int {
 		r.do = o.Do()
 		size = o.UDPSize()
 	}
+	r.doChecked = true
 
 	// normalize size
 	size = edns.Size(r.Proto(), size)
@@ -285,8 +304,51 @@ func (r *Request) Name() string {
 		return "."
 	}
 
-	r.name = strings.ToLower(dns.Name(r.Req.Question[0].Name).String())
+	r.name = lowerFqdn(r.Req.Question[0].Name)
 	return r.name
+}
+
+func lowerFqdn(s string) string {
+	n := len(s)
+	if n == 0 {
+		return "."
+	}
+	isFQDN := s[n-1] == '.' && (n == 1 || s[n-2] != '\\')
+	if !isFQDN && s[n-1] == '.' {
+		isFQDN = dns.IsFqdn(s)
+	}
+	hasUpper := false
+	for i := range n {
+		c := s[i]
+		if c >= 0x80 {
+			return strings.ToLower(dns.Name(s).String())
+		}
+		if c >= 'A' && c <= 'Z' {
+			hasUpper = true
+		}
+	}
+	if !hasUpper {
+		if isFQDN {
+			return s
+		}
+		return s + "."
+	}
+	if n < 256 {
+		var buf [256]byte
+		for i := range n {
+			c := s[i]
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			buf[i] = c
+		}
+		if isFQDN {
+			return string(buf[:n])
+		}
+		buf[n] = '.'
+		return string(buf[:n+1])
+	}
+	return strings.ToLower(dns.Name(s).String())
 }
 
 // QName returns the name of the question in the request.
@@ -338,6 +400,7 @@ func (r *Request) Clear() {
 	r.family = 0
 	r.size = 0
 	r.do = false
+	r.doChecked = false
 }
 
 // Match checks if the reply matches the qname and qtype from the request, it returns
@@ -351,13 +414,29 @@ func (r *Request) Match(reply *dns.Msg) bool {
 		return false
 	}
 
-	if strings.ToLower(reply.Question[0].Name) != r.Name() {
-		return false
-	}
-
 	if reply.Question[0].Qtype != r.QType() {
 		return false
 	}
 
+	return equalLower(reply.Question[0].Name, r.Name())
+}
+
+// equalLower reports whether strings.ToLower(s) == lower, avoiding allocations for ASCII names.
+func equalLower(s, lower string) bool {
+	if len(s) != len(lower) {
+		return strings.ToLower(s) == lower
+	}
+	for i := range len(s) {
+		a := s[i]
+		if a >= 0x80 {
+			return strings.ToLower(s) == lower
+		}
+		if a >= 'A' && a <= 'Z' {
+			a += 'a' - 'A'
+		}
+		if a != lower[i] {
+			return false
+		}
+	}
 	return true
 }

@@ -1,6 +1,8 @@
 package doh
 
 import (
+	"bytes"
+	"io"
 	"net/http"
 	"testing"
 
@@ -65,5 +67,77 @@ func TestDoHGETRejectsOversizedDNSQuery(t *testing.T) {
 	}
 	if err.Error() != "dns query too large" {
 		t.Fatalf("expected %q, got %v", "dns query too large", err)
+	}
+}
+
+func BenchmarkRequestToMsgWireGET(b *testing.B) {
+	m := new(dns.Msg)
+	m.SetQuestion("api.hanzo.ai.", dns.TypeA)
+	req, err := NewRequest(http.MethodGet, "https://dns.hanzo.ai", m)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		msg, _, err := RequestToMsgWire(req)
+		if err != nil || len(msg.Question) != 1 {
+			b.Fatalf("RequestToMsgWire failed: %v", err)
+		}
+	}
+}
+
+func BenchmarkRequestToMsgWirePOST(b *testing.B) {
+	m := new(dns.Msg)
+	m.SetQuestion("api.hanzo.ai.", dns.TypeA)
+	wire, err := m.Pack()
+	if err != nil {
+		b.Fatal(err)
+	}
+	req, err := http.NewRequest(http.MethodPost, "https://dns.hanzo.ai"+Path, nil)
+	if err != nil {
+		b.Fatal(err)
+	}
+	var reader bytes.Reader
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		reader.Reset(wire)
+		req.Body = io.NopCloser(&reader)
+		msg, _, err := RequestToMsgWire(req)
+		if err != nil || len(msg.Question) != 1 {
+			b.Fatalf("RequestToMsgWire failed: %v", err)
+		}
+	}
+}
+
+func TestDoHGETQueryParamEdgeCases(t *testing.T) {
+	m := new(dns.Msg)
+	m.SetQuestion("edge.hanzo.ai.", dns.TypeA)
+	wire, err := m.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b64 := b64Enc.EncodeToString(wire)
+
+	// Extra unrelated params around dns=
+	req, _ := http.NewRequest(http.MethodGet, "https://dns.hanzo.ai"+Path+"?foo=1&dns="+b64+"&bar=2", nil)
+	got, _, err := RequestToMsgWire(req)
+	if err != nil || got.Question[0].Name != "edge.hanzo.ai." {
+		t.Fatalf("multi-param GET failed: got=%v err=%v", got, err)
+	}
+
+	// Duplicate dns= rejected
+	reqDup, _ := http.NewRequest(http.MethodGet, "https://dns.hanzo.ai"+Path+"?dns="+b64+"&dns="+b64, nil)
+	if _, _, err := RequestToMsgWire(reqDup); err == nil {
+		t.Fatal("expected error for duplicate dns query param")
+	}
+
+	// Missing dns= rejected
+	reqMiss, _ := http.NewRequest(http.MethodGet, "https://dns.hanzo.ai"+Path+"?other=1", nil)
+	if _, _, err := RequestToMsgWire(reqMiss); err == nil {
+		t.Fatal("expected error for missing dns query param")
 	}
 }

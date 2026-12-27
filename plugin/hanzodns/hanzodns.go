@@ -36,20 +36,15 @@ func (h *HanzoDNS) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Ms
 	qname := state.Name()
 	qtype := state.QType()
 
-	qtypeStr := qtypeToString(qtype)
-	if qtypeStr == "" {
+	if !isSupportedQType(qtype) {
 		return plugin.NextOrFailure(h.Name(), h.Next, ctx, w, r)
 	}
 
-	// Check if the query is for a zone we manage.
-	zones := h.Store.ZoneNames()
-	zone := plugin.Zones(zones).Matches(qname)
-	if zone == "" {
+	rrs, found, inZone := h.Store.lookupRRs(qname, qtype)
+	if !inZone {
 		return plugin.NextOrFailure(h.Name(), h.Next, ctx, w, r)
 	}
-
-	records := h.Store.Lookup(qname, qtypeStr)
-	if len(records) == 0 {
+	if !found {
 		if h.Fall.Through(qname) {
 			return plugin.NextOrFailure(h.Name(), h.Next, ctx, w, r)
 		}
@@ -60,39 +55,47 @@ func (h *HanzoDNS) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Ms
 	m := new(dns.Msg)
 	m.SetReply(r)
 	m.Authoritative = true
-
-	for _, rec := range records {
-		rr := toRR(rec, qname)
-		if rr != nil {
-			m.Answer = append(m.Answer, rr)
-		}
+	if len(rrs) > 0 {
+		ans := make([]dns.RR, len(rrs))
+		copy(ans, rrs)
+		m.Answer = ans
 	}
 
 	w.WriteMsg(m)
 	return dns.RcodeSuccess, nil
 }
 
-// qtypeToString converts a dns.Type uint16 to the RecordType string.
-func qtypeToString(qtype uint16) string {
+func isSupportedQType(qtype uint16) bool {
 	switch qtype {
-	case dns.TypeA:
-		return "A"
-	case dns.TypeAAAA:
-		return "AAAA"
-	case dns.TypeCNAME:
-		return "CNAME"
-	case dns.TypeMX:
-		return "MX"
-	case dns.TypeTXT:
-		return "TXT"
-	case dns.TypeSRV:
-		return "SRV"
-	case dns.TypeNS:
-		return "NS"
-	case dns.TypeCAA:
-		return "CAA"
+	case dns.TypeA, dns.TypeAAAA, dns.TypeCNAME, dns.TypeMX, dns.TypeTXT, dns.TypeSRV, dns.TypeNS, dns.TypeCAA:
+		return true
 	}
-	return ""
+	return false
+}
+
+// stringToQType converts a RecordType string to its dns.Type uint16 code.
+func stringToQType(qtype string) uint16 {
+	switch qtype {
+	case "A":
+		return dns.TypeA
+	case "AAAA":
+		return dns.TypeAAAA
+	case "CNAME":
+		return dns.TypeCNAME
+	case "MX":
+		return dns.TypeMX
+	case "TXT":
+		return dns.TypeTXT
+	case "SRV":
+		return dns.TypeSRV
+	case "NS":
+		return dns.TypeNS
+	case "SOA":
+		return dns.TypeSOA
+	case "CAA":
+		return dns.TypeCAA
+	}
+	return 0
 }
 
 // toRR converts a store Record to a dns.RR.

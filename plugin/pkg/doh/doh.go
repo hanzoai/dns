@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/miekg/dns"
 )
@@ -99,7 +100,7 @@ func RequestToMsgWire(req *http.Request) (*dns.Msg, []byte, error) {
 // requestToMsgPost extracts the dns message from the request body.
 func requestToMsgPost(req *http.Request) (*dns.Msg, []byte, error) {
 	defer req.Body.Close()
-	return toMsgWire(req.Body)
+	return toMsgWire(req.Body, req.ContentLength)
 }
 
 const maxDNSQuerySize = 65536
@@ -107,32 +108,134 @@ const maxBase64Len = (maxDNSQuerySize*8 + 5) / 6
 
 // requestToMsgGet extract the dns message from the GET request.
 func requestToMsgGet(req *http.Request) (*dns.Msg, []byte, error) {
-	values := req.URL.Query()
-	b64, ok := values["dns"]
-	if !ok {
-		return nil, nil, fmt.Errorf("no 'dns' query parameter found")
-	}
-	if len(b64) != 1 {
-		return nil, nil, fmt.Errorf("multiple 'dns' query values found")
-	}
-	if len(b64[0]) > maxBase64Len {
-		return nil, nil, fmt.Errorf("dns query too large")
-	}
-	return base64ToMsgWire(b64[0])
-}
-
-func toMsg(r io.ReadCloser) (*dns.Msg, error) {
-	m, _, err := toMsgWire(r)
-	return m, err
-}
-
-func toMsgWire(r io.ReadCloser) (*dns.Msg, []byte, error) {
-	buf, err := io.ReadAll(http.MaxBytesReader(nil, r, maxDNSQuerySize))
+	b64, ok, err := extractDNSQueryParam(req.URL.RawQuery)
 	if err != nil {
 		return nil, nil, err
 	}
+	if !ok {
+		values := req.URL.Query()
+		vals, exists := values["dns"]
+		if !exists {
+			return nil, nil, fmt.Errorf("no 'dns' query parameter found")
+		}
+		if len(vals) != 1 {
+			return nil, nil, fmt.Errorf("multiple 'dns' query values found")
+		}
+		b64 = vals[0]
+	}
+	if len(b64) > maxBase64Len {
+		return nil, nil, fmt.Errorf("dns query too large")
+	}
+	return base64ToMsgWire(b64)
+}
+
+// extractDNSQueryParam extracts the single "dns" query value from rawQuery without
+// allocating a url.Values map when rawQuery contains no percent/plus/semicolon escapes.
+// Returns (val, true, nil) on fast-path hit, ("", false, nil) to fall back to URL.Query().
+func extractDNSQueryParam(rawQuery string) (string, bool, error) {
+	if rawQuery == "" {
+		return "", true, fmt.Errorf("no 'dns' query parameter found")
+	}
+	for i := range len(rawQuery) {
+		switch rawQuery[i] {
+		case '%', '+', ';':
+			return "", false, nil
+		}
+	}
+	var val string
+	found := false
+	q := rawQuery
+	for q != "" {
+		part := q
+		if amp := strings.IndexByte(q, '&'); amp >= 0 {
+			part = q[:amp]
+			q = q[amp+1:]
+		} else {
+			q = ""
+		}
+		if part == "" {
+			continue
+		}
+		key := part
+		v := ""
+		if eq := strings.IndexByte(part, '='); eq >= 0 {
+			key = part[:eq]
+			v = part[eq+1:]
+		}
+		if key == "dns" {
+			if found {
+				return "", true, fmt.Errorf("multiple 'dns' query values found")
+			}
+			val = v
+			found = true
+		}
+	}
+	if !found {
+		return "", true, fmt.Errorf("no 'dns' query parameter found")
+	}
+	return val, true, nil
+}
+
+var readBufPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 4096)
+		return &b
+	},
+}
+
+func toMsg(r io.ReadCloser) (*dns.Msg, error) {
+	m, _, err := toMsgWire(r, -1)
+	return m, err
+}
+
+func toMsgWire(r io.ReadCloser, contentLength int64) (*dns.Msg, []byte, error) {
+	var buf []byte
+	if contentLength > 0 && contentLength <= maxDNSQuerySize {
+		buf = make([]byte, contentLength)
+		n, err := io.ReadFull(r, buf)
+		if err != nil {
+			if err != io.ErrUnexpectedEOF {
+				return nil, nil, err
+			}
+			buf = buf[:n]
+		} else {
+			// Ensure body does not exceed maxDNSQuerySize if client lied about Content-Length.
+			var extra [1]byte
+			if m, _ := r.Read(extra[:]); m > 0 {
+				rest, err := io.ReadAll(http.MaxBytesReader(nil, r, maxDNSQuerySize-int64(len(buf))-1))
+				if err != nil {
+					return nil, nil, err
+				}
+				buf = append(buf, extra[0])
+				buf = append(buf, rest...)
+			}
+		}
+	} else {
+		bp := readBufPool.Get().(*[]byte)
+		scratch := *bp
+		n, err := io.ReadFull(r, scratch)
+		if err == io.EOF || err == io.ErrUnexpectedEOF {
+			buf = make([]byte, n)
+			copy(buf, scratch[:n])
+			readBufPool.Put(bp)
+		} else if err != nil {
+			readBufPool.Put(bp)
+			return nil, nil, err
+		} else {
+			// Message >= 4096 bytes; read remainder with maxDNSQuerySize cap.
+			rest, err := io.ReadAll(http.MaxBytesReader(nil, r, maxDNSQuerySize-int64(n)))
+			if err != nil {
+				readBufPool.Put(bp)
+				return nil, nil, err
+			}
+			buf = make([]byte, n+len(rest))
+			copy(buf, scratch[:n])
+			copy(buf[n:], rest)
+			readBufPool.Put(bp)
+		}
+	}
 	m := new(dns.Msg)
-	err = m.Unpack(buf)
+	err := m.Unpack(buf)
 	return m, buf, err
 }
 
