@@ -1,12 +1,15 @@
 package dnsserver
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -20,18 +23,67 @@ import (
 	zaptransport "zap-proto.io/go/transport"
 )
 
-// ServerZAP serves raw RFC 1035 wire DNS queries over native Pure-PQ mTLS 1.3
-// ZAP binary framing (ML-KEM-1024 + ML-DSA-65) using zap-proto.io/go/transport.
+var (
+	zapControlMu      sync.RWMutex
+	zapControlHandler http.Handler
+)
+
+// RegisterZAPControlHandler installs the process-wide DNS control-plane handler
+// (registered by plugin/hanzodns) served over the Pure-PQ ZAP listener (:9654).
+func RegisterZAPControlHandler(h http.Handler) {
+	zapControlMu.Lock()
+	zapControlHandler = h
+	zapControlMu.Unlock()
+}
+
+// UnregisterZAPControlHandler clears the control-plane handler if it matches h.
+func UnregisterZAPControlHandler(h http.Handler) {
+	zapControlMu.Lock()
+	if zapControlHandler == h {
+		zapControlHandler = nil
+	}
+	zapControlMu.Unlock()
+}
+
+func activeZAPControlHandler() http.Handler {
+	zapControlMu.RLock()
+	h := zapControlHandler
+	zapControlMu.RUnlock()
+	return h
+}
+
+// ServerZAP serves raw RFC 1035 wire DNS queries and DNS control-plane RPCs
+// (health, zones, records, sync) over native Pure-PQ mTLS 1.3 ZAP binary framing
+// (ML-KEM-1024 + ML-DSA-65) using zap-proto.io/go/transport.
 // Zero gRPC, zero protobuf, zero HTTP/2, zero classical TLS or plaintext fallback.
 type ServerZAP struct {
 	*Server
-	tlsConfig  *tls.Config
-	listenAddr net.Addr
+	tlsConfig      *tls.Config
+	listenAddr     net.Addr
+	controlHandler http.Handler
 
 	connMu sync.Mutex
 	ln     net.Listener
 	conns  map[*trackedZAPConn]zaptransport.Conn
 	closed bool
+}
+
+// SetControlHandler binds a per-server control-plane handler (primarily for tests
+// or isolated multi-instance servers), overriding the process-wide handler.
+func (s *ServerZAP) SetControlHandler(h http.Handler) {
+	s.connMu.Lock()
+	s.controlHandler = h
+	s.connMu.Unlock()
+}
+
+func (s *ServerZAP) resolveControlHandler() http.Handler {
+	s.connMu.Lock()
+	h := s.controlHandler
+	s.connMu.Unlock()
+	if h != nil {
+		return h
+	}
+	return activeZAPControlHandler()
 }
 
 // NewServerZAP returns a Pure-PQ ZAP DNS server for the given server block group.
@@ -202,6 +254,9 @@ func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, call
 		}
 	}
 
+	if transport.IsZAPControlMethod(call.Method) {
+		return s.handleControlCall(remoteAddr, call)
+	}
 	if call.Method != transport.ZAPMethodQuery {
 		return rpc.StatusNotFound, nil
 	}
@@ -322,3 +377,189 @@ func (r *zapResponseWriter) LocalAddr() net.Addr       { return r.localAddr }
 func (r *zapResponseWriter) RemoteAddr() net.Addr      { return r.remoteAddr }
 func (r *zapResponseWriter) Network() string           { return transport.ZAP }
 func (r *zapResponseWriter) WriteMsg(m *dns.Msg) error { r.Msg = m; return nil }
+
+func (s *ServerZAP) handleControlCall(remoteAddr net.Addr, call rpc.Call) (uint32, []byte) {
+	if len(call.Payload) > transport.MaxZAPControlBody+1024 {
+		return rpc.StatusBadRequest, nil
+	}
+
+	var (
+		creq transport.ControlRequest
+		err  error
+	)
+	if len(call.Payload) > 0 {
+		creq, err = transport.DecodeControlRequest(call.Payload)
+		if err != nil {
+			return rpc.StatusBadRequest, nil
+		}
+	}
+
+	// Fill canonical method/path defaults for typed control ordinals.
+	switch call.Method {
+	case transport.ZAPMethodControlHealth:
+		if creq.Method == "" {
+			creq.Method = http.MethodGet
+		}
+		if creq.Path == "" {
+			creq.Path = "/v1/dns/health"
+		}
+	case transport.ZAPMethodControlListZones:
+		if creq.Method == "" {
+			creq.Method = http.MethodGet
+		}
+		if creq.Path == "" {
+			creq.Path = "/v1/dns/zones"
+		}
+	case transport.ZAPMethodControlGetZone:
+		if creq.Method == "" {
+			creq.Method = http.MethodGet
+		}
+	case transport.ZAPMethodControlCreateZone:
+		if creq.Method == "" {
+			creq.Method = http.MethodPost
+		}
+		if creq.Path == "" {
+			creq.Path = "/v1/dns/zones"
+		}
+	case transport.ZAPMethodControlDeleteZone:
+		if creq.Method == "" {
+			creq.Method = http.MethodDelete
+		}
+	case transport.ZAPMethodControlListRecords:
+		if creq.Method == "" {
+			creq.Method = http.MethodGet
+		}
+	case transport.ZAPMethodControlUpsertRecord:
+		if creq.Method == "" {
+			creq.Method = http.MethodPost
+		}
+	case transport.ZAPMethodControlDeleteRecord:
+		if creq.Method == "" {
+			creq.Method = http.MethodDelete
+		}
+	case transport.ZAPMethodControlSync:
+		if creq.Method == "" {
+			creq.Method = http.MethodPost
+		}
+		if creq.Path == "" {
+			creq.Path = "/v1/dns/sync"
+		}
+	}
+
+	if creq.Method == "" || creq.Path == "" {
+		return rpc.StatusBadRequest, nil
+	}
+	if creq.Path != "/v1/dns" && !strings.HasPrefix(creq.Path, "/v1/dns/") {
+		return rpc.StatusBadRequest, nil
+	}
+	if strings.ContainsRune(creq.Path, '%') || strings.Contains(creq.Path, "..") {
+		return rpc.StatusBadRequest, nil
+	}
+
+	h := s.resolveControlHandler()
+	if h == nil {
+		if call.Method == transport.ZAPMethodControlHealth || creq.Path == "/v1/dns/health" {
+			encoded, _ := transport.EncodeControlResponse(transport.ControlResponse{
+				ContentType: "application/json",
+				Body:        []byte(`{"status":"ok"}`),
+			})
+			return rpc.StatusOK, encoded
+		}
+		encoded, _ := transport.EncodeControlResponse(transport.ControlResponse{
+			ContentType: "application/json",
+			Body:        []byte(`{"code":"unconfigured","message":"hanzodns control plane not enabled"}`),
+		})
+		return http.StatusServiceUnavailable, encoded
+	}
+
+	req := &http.Request{
+		Method: creq.Method,
+		URL: &url.URL{
+			Path:     creq.Path,
+			RawQuery: creq.Query,
+		},
+		Proto:      "ZAP/1.0",
+		ProtoMajor: 1,
+		ProtoMinor: 0,
+		Header:     make(http.Header),
+		Host:       "dns.zt",
+	}
+	if remoteAddr != nil {
+		req.RemoteAddr = remoteAddr.String()
+	}
+	if len(creq.Body) > 0 {
+		req.Body = http.NoBody
+		req = req.WithContext(context.Background())
+		req.Body = nopCloserReader{bytes.NewReader(creq.Body)}
+		req.ContentLength = int64(len(creq.Body))
+	} else {
+		req.Body = http.NoBody
+	}
+	if len(call.Cap) > 0 {
+		req.Header.Set("Authorization", "Bearer "+string(call.Cap))
+	}
+	if creq.Org != "" {
+		req.Header.Set("X-Org-Id", creq.Org)
+	}
+	if creq.ContentType != "" {
+		req.Header.Set("Content-Type", creq.ContentType)
+	}
+	req.Header.Set("Accept", "application/json")
+
+	rec := newZAPControlResponseWriter()
+	h.ServeHTTP(rec, req)
+
+	status := rec.status
+	if status == 0 {
+		status = http.StatusOK
+	}
+	body := rec.buf.Bytes()
+	if len(body) > transport.MaxZAPControlBody {
+		body = body[:transport.MaxZAPControlBody]
+	}
+	encoded, err := transport.EncodeControlResponse(transport.ControlResponse{
+		ContentType: rec.hdr.Get("Content-Type"),
+		Location:    rec.hdr.Get("Location"),
+		Body:        body,
+	})
+	if err != nil {
+		return rpc.StatusInternal, nil
+	}
+	return uint32(status), encoded
+}
+
+type nopCloserReader struct{ *bytes.Reader }
+
+func (nopCloserReader) Close() error { return nil }
+
+type zapControlResponseWriter struct {
+	hdr    http.Header
+	status int
+	buf    bytes.Buffer
+}
+
+func newZAPControlResponseWriter() *zapControlResponseWriter {
+	return &zapControlResponseWriter{hdr: make(http.Header)}
+}
+
+func (w *zapControlResponseWriter) Header() http.Header { return w.hdr }
+
+func (w *zapControlResponseWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+}
+
+func (w *zapControlResponseWriter) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	if w.buf.Len() >= transport.MaxZAPControlBody {
+		return len(p), nil
+	}
+	rem := transport.MaxZAPControlBody - w.buf.Len()
+	if len(p) > rem {
+		p = p[:rem]
+	}
+	return w.buf.Write(p)
+}

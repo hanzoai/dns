@@ -28,6 +28,28 @@ const (
 	ZAPPort = "9654"
 )
 
-// ZAPMethodQuery is the ZAP RPC method ordinal carrying a raw RFC 1035 wire DNS
-// query payload and returning the raw RFC 1035 wire DNS response payload.
-const ZAPMethodQuery uint32 = 1
+// ZAP RPC method ordinals served on the Pure-PQ ZAP listener (:9654).
+const (
+	// ZAPMethodQuery carries a raw RFC 1035 wire DNS query payload and returns
+	// the raw RFC 1035 wire DNS response payload.
+	ZAPMethodQuery uint32 = 1
+
+	// DNS control-plane ZAP methods (0x0010..0x001F): Pure-PQ mTLS 1.3 control
+	// plane for zone, record, health, and bulk sync operations (zero gRPC,
+	// zero protobuf, zero legacy :8443 HTTP dependency).
+	ZAPMethodControlHealth       uint32 = 0x0010
+	ZAPMethodControlCall         uint32 = 0x0011
+	ZAPMethodControlListZones    uint32 = 0x0012
+	ZAPMethodControlGetZone      uint32 = 0x0013
+	ZAPMethodControlCreateZone   uint32 = 0x0014
+	ZAPMethodControlDeleteZone   uint32 = 0x0015
+	ZAPMethodControlListRecords  uint32 = 0x0016
+	ZAPMethodControlUpsertRecord uint32 = 0x0017
+	ZAPMethodControlDeleteRecord uint32 = 0x0018
+	ZAPMethodControlSync         uint32 = 0x0019
+)
+
+// IsZAPControlMethod reports whether method is a DNS control-plane ZAP ordinal.
+func IsZAPControlMethod(method uint32) bool {
+	return method >= ZAPMethodControlHealth && method <= ZAPMethodControlSync
+}

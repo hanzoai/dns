@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/coredns/caddy"
@@ -38,9 +39,12 @@ func setup(c *caddy.Controller) error {
 		Addr:  addr,
 	}
 
+	mux := NewControlHandler(store)
+
 	srv := &apiServer{
 		addr:  addr,
 		store: store,
+		mux:   mux,
 	}
 
 	c.OnStartup(srv.OnStartup)
@@ -55,6 +59,13 @@ func setup(c *caddy.Controller) error {
 	return nil
 }
 
+// NewControlHandler builds the HTTP/ZAP control-plane handler for store.
+func NewControlHandler(store *Store) http.Handler {
+	mux := http.NewServeMux()
+	registerRoutes(mux, store)
+	return mux
+}
+
 func parse(c *caddy.Controller) (string, error) {
 	addr := ":8443"
 	for c.Next() {
@@ -63,6 +74,9 @@ func parse(c *caddy.Controller) (string, error) {
 		case 0:
 		case 1:
 			addr = args[0]
+			if isHTTPDisabled(addr) {
+				break
+			}
 			if _, _, err := net.SplitHostPort(addr); err != nil {
 				return "", err
 			}
@@ -77,10 +91,19 @@ func parse(c *caddy.Controller) (string, error) {
 	return addr, nil
 }
 
-// apiServer manages the lifecycle of the HTTP API server.
+func isHTTPDisabled(addr string) bool {
+	switch strings.ToLower(strings.TrimSpace(addr)) {
+	case "", "off", "none", "zap":
+		return true
+	}
+	return false
+}
+
+// apiServer manages the lifecycle of the ZAP control-plane registration and optional HTTP API server.
 type apiServer struct {
 	addr  string
 	store *Store
+	mux   http.Handler
 	ln    net.Listener
 	srv   *http.Server
 	setup bool
@@ -89,24 +112,32 @@ type apiServer struct {
 const shutdownTimeout = 5 * time.Second
 
 func (s *apiServer) OnStartup() error {
+	if s.mux == nil {
+		s.mux = NewControlHandler(s.store)
+	}
+	// Always expose the control plane on the Pure-PQ ZAP listener (:9654).
+	dnsserver.RegisterZAPControlHandler(s.mux)
+	s.setup = true
+
+	if isHTTPDisabled(s.addr) || strings.EqualFold(strings.TrimSpace(os.Getenv("HANZO_DNS_HTTP")), "off") {
+		log.Infof("Hanzo DNS control plane registered on Pure-PQ ZAP (HTTP listener disabled)")
+		return nil
+	}
+
 	ln, err := reuseport.Listen("tcp", s.addr)
 	if err != nil {
 		return err
 	}
 	s.ln = ln
-	s.setup = true
-
-	mux := http.NewServeMux()
-	registerRoutes(mux, s.store)
 
 	s.srv = &http.Server{
-		Handler:      mux,
+		Handler:      s.mux,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
-	log.Infof("Starting Hanzo DNS API on %s", s.addr)
+	log.Infof("Starting Hanzo DNS API on %s (and Pure-PQ ZAP control plane)", s.addr)
 	go func() { s.srv.Serve(s.ln) }()
 
 	return nil
@@ -116,11 +147,14 @@ func (s *apiServer) OnShutdown() error {
 	if !s.setup {
 		return nil
 	}
+	dnsserver.UnregisterZAPControlHandler(s.mux)
 
-	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := s.srv.Shutdown(ctx); err != nil {
-		log.Errorf("Failed to stop Hanzo DNS API server: %s", err)
+	if s.srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := s.srv.Shutdown(ctx); err != nil {
+			log.Errorf("Failed to stop Hanzo DNS API server: %s", err)
+		}
 	}
 	s.setup = false
 	return nil
