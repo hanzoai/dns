@@ -50,6 +50,7 @@ var Directives = []string{
 	"hosts",
 	"route53",
 	"azure",
+	"cloudflare",
 	"k8s_external",
 	"kubernetes",
 	"file",

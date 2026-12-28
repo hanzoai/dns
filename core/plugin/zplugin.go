@@ -14,6 +14,7 @@ import (
 	_ "github.com/hanzoai/dns/plugin/cache"
 	_ "github.com/hanzoai/dns/plugin/cancel"
 	_ "github.com/hanzoai/dns/plugin/chaos"
+	_ "github.com/hanzoai/dns/plugin/cloudflare"
 	_ "github.com/hanzoai/dns/plugin/debug"
 	_ "github.com/hanzoai/dns/plugin/dns64"
 	_ "github.com/hanzoai/dns/plugin/dnssec"
