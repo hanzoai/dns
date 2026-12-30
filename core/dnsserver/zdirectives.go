@@ -57,6 +57,7 @@ var Directives = []string{
 	"auto",
 	"secondary",
 	"hanzodns",
+	"rnszt",
 	"loop",
 	"zap",
 	"forward",

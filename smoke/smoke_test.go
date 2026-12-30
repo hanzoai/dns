@@ -36,7 +36,7 @@ const tags = "metrics"
 // Every plugin the cluster resolver manifest uses plus Hanzo-native plugins.
 var manifestPlugins = []string{
 	"cache", "errors", "forward", "hanzodns", "health", "hosts", "kubernetes",
-	"loop", "prometheus", "ready", "reload", "rewrite", "template", "zap",
+	"loop", "prometheus", "ready", "reload", "rewrite", "rnszt", "template", "zap",
 }
 
 const corefile = `. {

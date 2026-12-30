@@ -47,6 +47,7 @@ import (
 	_ "github.com/hanzoai/dns/plugin/ready"
 	_ "github.com/hanzoai/dns/plugin/reload"
 	_ "github.com/hanzoai/dns/plugin/rewrite"
+	_ "github.com/hanzoai/dns/plugin/rnszt"
 	_ "github.com/hanzoai/dns/plugin/root"
 	_ "github.com/hanzoai/dns/plugin/route53"
 	_ "github.com/hanzoai/dns/plugin/secondary"

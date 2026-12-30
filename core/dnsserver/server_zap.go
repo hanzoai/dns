@@ -231,19 +231,26 @@ func (s *ServerZAP) Serve(l net.Listener) error {
 			_ = nc.Close()
 			return nil
 		}
-		var pqVerified atomic.Bool
+		var connCtx atomic.Pointer[context.Context]
 		conn := zaptransport.NewCallConn(tracked, func(call rpc.Call) (uint32, []byte) {
-			return s.handleCall(nc, localAddr, remoteAddr, &pqVerified, call)
+			return s.handleCall(nc, localAddr, remoteAddr, &connCtx, call)
 		})
 		s.conns[tracked] = conn
 		s.connMu.Unlock()
 	}
 }
 
-func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, pqVerified *atomic.Bool, call rpc.Call) (uint32, []byte) {
-	// Defense-in-depth Pure-PQ verification once per accepted TLS 1.3 connection
-	// (TLS 1.3 forbids renegotiation, so peer auth and KEM never change).
-	if pqVerified == nil || !pqVerified.Load() {
+func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, connCtx *atomic.Pointer[context.Context], call rpc.Call) (uint32, []byte) {
+	// Defense-in-depth Pure-PQ verification and caller identity extraction once
+	// per accepted TLS 1.3 connection (TLS 1.3 forbids renegotiation, so peer
+	// auth, peer certificate, and KEM never change for the connection lifetime).
+	var ctx context.Context
+	if connCtx != nil {
+		if ptr := connCtx.Load(); ptr != nil {
+			ctx = *ptr
+		}
+	}
+	if ctx == nil {
 		tc, ok := nc.(*tls.Conn)
 		if !ok {
 			return rpc.StatusUnauthorized, nil
@@ -257,8 +264,16 @@ func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, pqVe
 				return rpc.StatusUnauthorized, nil
 			}
 		}
-		if pqVerified != nil {
-			pqVerified.Store(true)
+		ctx = s.baseCtx
+		if ctx == nil {
+			ctx = context.WithValue(context.Background(), Key{}, s.Server)
+			ctx = context.WithValue(ctx, LoopKey{}, 0)
+		}
+		if len(st.PeerCertificates) > 0 {
+			ctx = WithCallerIdentity(ctx, extractCallerIdentity(st.PeerCertificates[0]))
+		}
+		if connCtx != nil {
+			connCtx.Store(&ctx)
 		}
 	}
 
@@ -298,7 +313,7 @@ func (s *ServerZAP) handleCall(nc net.Conn, localAddr, remoteAddr net.Addr, pqVe
 		}
 	}
 
-	s.ServeDNS(s.baseCtx, w, msg)
+	s.ServeDNS(ctx, w, msg)
 
 	if w.Msg == nil {
 		return rpc.StatusInternal, nil
