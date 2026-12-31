@@ -209,6 +209,58 @@ func TestInspectServerBlocks(t *testing.T) {
 			},
 		},
 		{
+			name: "zap default port on root",
+			serverBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://."}},
+			},
+			expectedServerBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://.:9999"}},
+			},
+			expectedConfigsLen: 1,
+			expectedZoneAddrs: map[string]zoneAddr{
+				"zap://.:9999": {Zone: ".", Port: "9999", Transport: "zap"},
+			},
+		},
+		{
+			name: "zap explicit port on root",
+			serverBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://.:9654"}},
+			},
+			expectedServerBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://.:9654"}},
+			},
+			expectedConfigsLen: 1,
+			expectedZoneAddrs: map[string]zoneAddr{
+				"zap://.:9654": {Zone: ".", Port: "9654", Transport: "zap"},
+			},
+		},
+		{
+			name: "zap default port on host",
+			serverBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://dns.zt"}},
+			},
+			expectedServerBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://dns.zt.:9999"}},
+			},
+			expectedConfigsLen: 1,
+			expectedZoneAddrs: map[string]zoneAddr{
+				"zap://dns.zt.:9999": {Zone: "dns.zt.", Port: "9999", Transport: "zap"},
+			},
+		},
+		{
+			name: "zap explicit port on host",
+			serverBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://dns.zt:9654"}},
+			},
+			expectedServerBlocks: []caddyfile.ServerBlock{
+				{Keys: []string{"zap://dns.zt.:9654"}},
+			},
+			expectedConfigsLen: 1,
+			expectedZoneAddrs: map[string]zoneAddr{
+				"zap://dns.zt.:9654": {Zone: "dns.zt.", Port: "9654", Transport: "zap"},
+			},
+		},
+		{
 			name: "multiple hosts same key",
 			serverBlocks: []caddyfile.ServerBlock{
 				{Keys: []string{"example.org,example.com:1053"}},

@@ -6,7 +6,7 @@ import (
 )
 
 // ZAPControlWireVersion is the binary framing version for DNS control-plane
-// requests and responses carried over Pure-PQ ZAP (:9654).
+// requests and responses carried over Pure-PQ ZAP (default :9999).
 const ZAPControlWireVersion byte = 1
 
 // MaxZAPControlBody caps control-plane request/response payloads (4 MiB).

@@ -28,5 +28,5 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=compile /dns /dns
 USER 65532:65532
 WORKDIR /
-EXPOSE 53 53/udp 9654
+EXPOSE 53 53/udp 9999
 ENTRYPOINT ["/dns"]

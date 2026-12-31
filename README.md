@@ -9,7 +9,7 @@
 ## Transports
 
 Hanzo DNS listens for and forwards DNS messages over:
-* **ZAP** (`zap://`, default port `9654`) — Native Pure-PQ mTLS 1.3 (`ML-KEM-1024` + `ML-DSA-65`) multiplexed binary framing via `zap-proto.io/go/transport` carrying raw RFC 1035 wire DNS messages with zero gRPC/protobuf/HTTP/2 overhead.
+* **ZAP** (`zap://`, default port `9999`) — Native Pure-PQ mTLS 1.3 (`ML-KEM-1024` + `ML-DSA-65`) multiplexed binary framing via `zap-proto.io/go/transport` carrying raw RFC 1035 wire DNS messages with zero gRPC/protobuf/HTTP/2 overhead.
 * **UDP / TCP** (standard DNS, default port `53`).
 * **TLS** — DoT (RFC 7858, port `853`).
 * **HTTPS / HTTPS3** — DoH / DoH3 (RFC 8484, port `443`).
@@ -25,14 +25,14 @@ Create a `Dnsfile` (or `Corefile`, automatically loaded as a drop-in fallback):
     errors
     health :8080
     ready :8181
-    zap . zap://dns.zt:9654 zap://dns.myorg.zt:9654 {
+    zap . zap://dns.zt zap://dns.myorg.zt {
         tls /etc/hanzo/pq-zap-tls/tls.crt /etc/hanzo/pq-zap-tls/tls.key /etc/hanzo/pq-zap-tls/ca.crt
         policy sequential
     }
     log
 }
 
-zap://.:9654 {
+zap://. {
     tls /etc/hanzo/pq-zap-tls/tls.crt /etc/hanzo/pq-zap-tls/tls.key /etc/hanzo/pq-zap-tls/ca.crt
     hanzodns
 }

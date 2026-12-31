@@ -110,7 +110,7 @@ func (c *Cloudflare) Name() string { return "cloudflare" }
 func (c *Cloudflare) Ready() bool { return c.ready.Load() }
 
 // ControlHandler returns an http.Handler wired to this Cloudflare plugin for
-// registration on the Pure-PQ ZAP (:9654) control plane.
+// registration on the Pure-PQ ZAP (default :9999) control plane.
 func (c *Cloudflare) ControlHandler(opts ...ControlOption) http.Handler {
 	return NewControlHandler(c, opts...)
 }

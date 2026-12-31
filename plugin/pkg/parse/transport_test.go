@@ -16,6 +16,8 @@ func TestTransport(t *testing.T) {
 		{"grpc://example.org:1443 ", transport.GRPC},
 		{"tls://example.org ", transport.TLS},
 		{"https://example.org ", transport.HTTPS},
+		{"zap://.", transport.ZAP},
+		{"zap://dns.zt", transport.ZAP},
 		{"zap://.:9654", transport.ZAP},
 		{"zap://dns.zt:9654", transport.ZAP},
 	} {

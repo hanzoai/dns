@@ -1,6 +1,6 @@
 // Package cloudflare implements a native CoreDNS plugin backed by Cloudflare
 // API v4 with authoritative DNS serving, KMS-backed credential resolution,
-// idempotent record syncing, and Pure-PQ ZAP (:9654) control-plane integration.
+// idempotent record syncing, and Pure-PQ ZAP (default :9999) control-plane integration.
 package cloudflare
 
 import (

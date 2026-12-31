@@ -30,7 +30,7 @@ var (
 )
 
 // RegisterZAPControlHandler installs the process-wide DNS control-plane handler
-// (registered by plugin/hanzodns) served over the Pure-PQ ZAP listener (:9654).
+// (registered by plugin/hanzodns) served over the Pure-PQ ZAP listener (default :9999).
 func RegisterZAPControlHandler(h http.Handler) {
 	zapControlMu.Lock()
 	zapControlHandler = h

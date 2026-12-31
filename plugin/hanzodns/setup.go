@@ -115,7 +115,7 @@ func (s *apiServer) OnStartup() error {
 	if s.mux == nil {
 		s.mux = NewControlHandler(s.store)
 	}
-	// Always expose the control plane on the Pure-PQ ZAP listener (:9654).
+	// Always expose the control plane on the Pure-PQ ZAP listener (default :9999).
 	dnsserver.RegisterZAPControlHandler(s.mux)
 	s.setup = true
 

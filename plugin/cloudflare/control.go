@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// ControlOption customizes the Pure-PQ ZAP (:9654) control-plane handler.
+// ControlOption customizes the Pure-PQ ZAP (default :9999) control-plane handler.
 type ControlOption func(*controlConfig)
 
 type controlConfig struct {
@@ -40,7 +40,7 @@ func writeControlError(w http.ResponseWriter, status int, code, msg string) {
 }
 
 // NewControlHandler builds the HTTP/ZAP control-plane handler for cf, compatible
-// with core/dnsserver/server_zap.go's :9654 Pure-PQ ZAP dispatch (0x0010..0x0019):
+// with core/dnsserver/server_zap.go's Pure-PQ ZAP dispatch (0x0010..0x0019, default :9999):
 //
 //   - 0x0010 GET    /v1/dns/health
 //   - 0x0012 GET    /v1/dns/zones

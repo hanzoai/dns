@@ -68,6 +68,26 @@ func TestHostPortOrFile(t *testing.T) {
 			"",
 			true,
 		},
+		{
+			"zap://127.0.0.1",
+			"zap://127.0.0.1:9999",
+			false,
+		},
+		{
+			"zap://127.0.0.1:9654",
+			"zap://127.0.0.1:9654",
+			false,
+		},
+		{
+			"zap://::1",
+			"zap://[::1]:9999",
+			false,
+		},
+		{
+			"zap://[::1]:9654",
+			"zap://[::1]:9654",
+			false,
+		},
 	}
 
 	err := os.WriteFile("resolv.conf", []byte("nameserver 127.0.0.1\n"), 0600)

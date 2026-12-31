@@ -169,16 +169,20 @@ func TestParseTarget(t *testing.T) {
 		wantErr  bool
 	}{
 		{"zap://dns.zt:9654", "dns.zt:9654", "dns.zt", true, false},
-		{"zap://dns.zt", "dns.zt:9654", "dns.zt", true, false},
-		{"dns.zt", "dns.zt:9654", "dns.zt", true, false},
+		{"zap://dns.zt", "dns.zt:9999", "dns.zt", true, false},
+		{"dns.zt", "dns.zt:9999", "dns.zt", true, false},
 		{"dns.zt:19654", "dns.zt:19654", "dns.zt", true, false},
+		{"zap://dns.hanzo.zt", "dns.hanzo.zt:9999", "dns.hanzo.zt", true, false},
 		{"zap://dns.hanzo.zt:9654", "dns.hanzo.zt:9654", "dns.hanzo.zt", true, false},
+		{"zap://dns.myorg.zt", "dns.myorg.zt:9999", "dns.myorg.zt", true, false},
 		{"zap://dns.myorg.zt:9654", "dns.myorg.zt:9654", "dns.myorg.zt", true, false},
-		{"dns.myorg.zt", "dns.myorg.zt:9654", "dns.myorg.zt", true, false},
+		{"dns.myorg.zt", "dns.myorg.zt:9999", "dns.myorg.zt", true, false},
 		{"ssh.myorg.zt.:9654", "ssh.myorg.zt:9654", "ssh.myorg.zt", true, false},
+		{"zap://127.0.0.1", "127.0.0.1:9999", "127.0.0.1", false, false},
 		{"zap://127.0.0.1:9654", "127.0.0.1:9654", "127.0.0.1", false, false},
 		{"127.0.0.1:9654", "127.0.0.1:9654", "127.0.0.1", false, false},
-		{"127.0.0.1", "127.0.0.1:9654", "127.0.0.1", false, false},
+		{"127.0.0.1", "127.0.0.1:9999", "127.0.0.1", false, false},
+		{"zap://[::1]", "[::1]:9999", "::1", false, false},
 		{"zap://[::1]:9654", "[::1]:9654", "::1", false, false},
 		{"[::1]:9654", "[::1]:9654", "::1", false, false},
 		{"localhost:9654", "localhost:9654", "localhost", false, false},
@@ -212,7 +216,7 @@ func TestSetupParsing(t *testing.T) {
 	classicalCert, classicalKey := writeClassicalEd25519Files(t)
 
 	t.Run("valid full stanza with short and org-qualified .zt targets", func(t *testing.T) {
-		input := fmt.Sprintf(`zap . zap://dns.zt:9654 zap://dns.hanzo.zt:9654 zap://dns.myorg.zt:9654 {
+		input := fmt.Sprintf(`zap . zap://dns.zt zap://dns.hanzo.zt zap://dns.myorg.zt:9654 {
 			tls %s %s %s
 			tls_servername localhost
 			policy sequential
@@ -230,9 +234,18 @@ func TestSetupParsing(t *testing.T) {
 		if z.len() != 3 {
 			t.Fatalf("len(proxies) = %d, want 3", z.len())
 		}
-		for i, wantHost := range []string{"dns.zt", "dns.hanzo.zt", "dns.myorg.zt"} {
-			if !z.proxies[i].isZT || z.proxies[i].host != wantHost {
-				t.Errorf("proxy[%d] = (%q, isZT=%v), want (%q, isZT=true)", i, z.proxies[i].host, z.proxies[i].isZT, wantHost)
+		wantProxies := []struct {
+			host string
+			addr string
+		}{
+			{"dns.zt", "dns.zt:9999"},
+			{"dns.hanzo.zt", "dns.hanzo.zt:9999"},
+			{"dns.myorg.zt", "dns.myorg.zt:9654"},
+		}
+		for i, want := range wantProxies {
+			if !z.proxies[i].isZT || z.proxies[i].host != want.host || z.proxies[i].addr != want.addr {
+				t.Errorf("proxy[%d] = (%q, %q, isZT=%v), want (%q, %q, isZT=true)",
+					i, z.proxies[i].host, z.proxies[i].addr, z.proxies[i].isZT, want.host, want.addr)
 			}
 		}
 		if z.p.String() != "sequential" {
@@ -418,25 +431,32 @@ func TestZAP_ZTTargets_ShortAndOrgQualified(t *testing.T) {
 		"zt-check.hanzo.ai.": "203.0.113.9",
 	})
 
-	for _, target := range []string{
-		"zap://dns.zt:9654",
-		"zap://dns.hanzo.zt:9654",
-		"zap://dns.myorg.zt:9654",
+	for _, tc := range []struct {
+		target   string
+		wantAddr string
+	}{
+		{"zap://dns.zt", "dns.zt:9999"},
+		{"zap://dns.hanzo.zt", "dns.hanzo.zt:9999"},
+		{"zap://dns.myorg.zt", "dns.myorg.zt:9999"},
+		{"zap://dns.zt:9654", "dns.zt:9654"},
 	} {
-		t.Run(target, func(t *testing.T) {
+		t.Run(tc.target, func(t *testing.T) {
 			input := fmt.Sprintf(`zap . %s {
 				tls %s %s %s
-			}`, target, bundle.certPath, bundle.keyPath, bundle.caPath)
+			}`, tc.target, bundle.certPath, bundle.keyPath, bundle.caPath)
 
 			c := caddy.NewTestController("dns", input)
 			z, err := parseZAP(c)
 			if err != nil {
-				t.Fatalf("parseZAP(%s): %v", target, err)
+				t.Fatalf("parseZAP(%s): %v", tc.target, err)
 			}
 			defer z.Close()
 
 			if !z.proxies[0].isZT {
-				t.Fatalf("expected isZT=true for %s", target)
+				t.Fatalf("expected isZT=true for %s", tc.target)
+			}
+			if z.proxies[0].addr != tc.wantAddr {
+				t.Fatalf("proxy addr for %s = %q, want %q", tc.target, z.proxies[0].addr, tc.wantAddr)
 			}
 			// Route the ZT dial hook to the local Pure-PQ ServerZAP for deterministic E2E testing.
 			z.proxies[0].dialRaw = func(ctx context.Context, _ string) (net.Conn, error) {
@@ -447,7 +467,7 @@ func TestZAP_ZTTargets_ShortAndOrgQualified(t *testing.T) {
 			rec := dnstest.NewRecorder(&test.ResponseWriter{})
 			rc, err := z.ServeDNS(context.Background(), rec, req)
 			if err != nil || rc != dns.RcodeSuccess {
-				t.Fatalf("ServeDNS(%s) rc=%d err=%v", target, rc, err)
+				t.Fatalf("ServeDNS(%s) rc=%d err=%v", tc.target, rc, err)
 			}
 			if rec.Msg == nil || len(rec.Msg.Answer) != 1 {
 				t.Fatalf("unexpected reply %+v", rec.Msg)
